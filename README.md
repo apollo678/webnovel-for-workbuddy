@@ -11,10 +11,12 @@
 不需要懂代码。**在 WorkBuddy 的对话里直接说下面这句**，让它跑：
 
 ```
-git clone --depth 1 https://gitee.com/你的账号/webnovel-for-workbuddy.git /tmp/wnb && python -X utf8 /tmp/wnb/install.py
+git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git /tmp/wnb && python -X utf8 /tmp/wnb/install.py
 ```
 
-GitHub 把域名换成 `github.com` 即可。
+仓库地址：https://github.com/apollo678/webnovel-for-workbuddy
+
+海外访问慢时可换 Gitee 镜像（把域名换掉即可）。
 
 装完会打印自检结果，最后一行是「全部通过」或「N 项未通过」。
 

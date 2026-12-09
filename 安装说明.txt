@@ -7,6 +7,8 @@ webnovel for WorkBuddy · 安装说明
 不用懂代码。下面三步，全程五分钟。
 
 
+仓库地址：https://github.com/apollo678/webnovel-for-workbuddy
+
 一、安装（三个动作）
 --------------------
 1. 把整个压缩包解压到一个你找得到的地方，比如 D:\webnovel-wb
