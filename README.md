@@ -31,7 +31,7 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 
 **更新**：进目录 `git pull`，再跑一次 `python install.py`（幂等，只覆盖它自己的文件，别人的技能不动）。
 
-**不想用命令行**：本仓库打包了 `一键安装.bat`，解压后双击即可；详细白话步骤见 `安装说明.txt`，上手看 `新手指南.md`。
+**不想用命令行**：本仓库打包了 `一键安装.bat`，解压后双击即可；详细白话步骤见 `安装说明.txt`，上手看 `新手指南.md`；想搞清每个命令背后的提示词结构，看 `技能说明书.md`。
 
 ---
 
