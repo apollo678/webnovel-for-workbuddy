@@ -221,6 +221,25 @@ def install_hooks(py: Path) -> None:
     log(f"  hooks 已写入 {SETTINGS}{suffix}")
 
 
+def invalidate_skill_cache() -> None:
+    """
+    让技能清单缓存失效。
+
+    宿主会按 checksum 判断技能目录有没有变；但缓存文件不一定在下次开对话时重建，
+    所以这里把它改名（不是删除，留个备份），强制下一次扫描重来。
+    目标是让用户"新开一个对话"就够了，不必退出整个应用。
+    """
+    cache = WB_HOME / ".skill-list-cache.json"
+    if not cache.is_file():
+        return
+    stale = cache.with_name(f".skill-list-cache.json.stale-{time.strftime('%Y%m%d-%H%M%S')}")
+    try:
+        os.rename(cache, stale)
+        log("  技能清单缓存已失效（下次开对话会重建）")
+    except OSError as exc:
+        log(f"  技能清单缓存未能重命名（{exc}），必要时手动重启 WorkBuddy")
+
+
 def prune_history(keep_settings: int = 3) -> None:
     """
     每次安装都会留一份 settings 备份与技能归档，久了会堆一堆。
@@ -293,11 +312,14 @@ def main() -> int:
     env = write_env(py)
     if not args.no_hooks:
         install_hooks(py)
+    if not args.dry_run:
+        invalidate_skill_cache()
 
     ok = smoke_test(env, py)
     log("")
     log("完成。" if ok else "安装完成，但冒烟测试未通过，请检查上面的报错。")
-    log("下一步：在书籍目录里输入 /webnovel-init 建书，或 /webnovel-write 45 续写。")
+    log("下一步：新开一个对话；若 /webnovel-* 命令没出现，再重启 WorkBuddy。")
+    log("然后在书籍目录里输入 /webnovel-init 建书，或 /webnovel-write 45 续写。")
     return 0 if ok else 1
 
 

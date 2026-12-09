@@ -56,7 +56,7 @@ echo [4/4] Self-check...
 echo.
 echo ============================================
 echo   Done.
-echo   1. Restart WorkBuddy (fully quit, then open).
+echo   1. Open a NEW conversation (restart only if commands do not appear).
 echo   2. Open the FOLDER of your book (the one with .webnovel inside).
 echo   3. Type: /webnovel-doctor
 echo ============================================
