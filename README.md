@@ -11,7 +11,7 @@
 不需要懂代码。**在 WorkBuddy 的对话里直接说下面这句**，让它跑：
 
 ```
-git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git /tmp/wnb && python -X utf8 /tmp/wnb/install.py
+git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HOME/webnovel-wb" && python -X utf8 "$HOME/webnovel-wb/install.py"
 ```
 
 仓库地址：https://github.com/apollo678/webnovel-for-workbuddy
@@ -26,6 +26,8 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git /tmp
 2. 打开你**书的文件夹**，输入 `/webnovel-init` 建书，或 `/webnovel-write 45` 接着写
 
 > 换书就换文件夹：这套技能跟着工作区走，不跟着 `cd` 走。
+
+**想先审代码再装**：`SECURITY.md` 里有三条可执行的自查命令（验无联网、验写入范围、干跑不落盘）。
 
 **更新**：进目录 `git pull`，再跑一次 `python install.py`（幂等，只覆盖它自己的文件，别人的技能不动）。
 

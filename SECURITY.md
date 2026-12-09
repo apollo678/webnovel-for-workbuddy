@@ -1,0 +1,100 @@
+# 安全与自查
+
+这份文档是给"不敢直接跑陌生人脚本"的人看的。不给承诺，给可验证的事实和命令。
+
+## 一、安装器到底动了什么
+
+`install.py` 全文 327 行，只 import 标准库（`argparse / json / os / shutil / subprocess / sys / time / pathlib`），**不联网**。
+
+它只写三个位置：
+
+| 位置 | 写什么 |
+|---|---|
+| `~/.workbuddy/skills/webnovel-*` | 8 个技能（纯文本 md 与小脚本） |
+| `~/.workbuddy/webnovel-runtime/` | 运行时：Python 脚本、参考库、模板、面板、env.sh |
+| `~/.workbuddy/settings.json` | 合并两条 hook 配置（改前自动备份） |
+
+不读、不上传你的任何书稿、文档、聊天记录。它运行时只处理上面这几个目录和它自己被解压的那份源码。
+
+## 二、三条命令，自己验
+
+**1. 验"没有联网代码"**
+
+```bash
+grep -rnE "urllib|requests|http[s]?://|socket|ftplib|upload|webhook" install.py verify.py
+```
+
+预期：只匹配到注释和文档字符串，没有任何实际请求代码。
+
+**2. 验"只写这三个位置"**
+
+```bash
+grep -nE "write_text|copy2|copytree|mkdir|rename" install.py
+```
+
+逐行对照 `RUNTIME_DST` / `SKILLS_DST` / `SETTINGS` 三个常量，看写入目标是不是都落在这三处。
+
+**3. 干跑，不落盘**
+
+```bash
+python install.py --dry-run
+```
+
+只解析环境、打印将要安装的位置，**不改任何文件**。
+
+## 三、卸载
+
+```bash
+rm -rf ~/.workbuddy/skills/webnovel-{init,plan,write,review,query,learn,dashboard,doctor}
+rm -rf ~/.workbuddy/webnovel-runtime
+```
+
+再打开 `~/.workbuddy/settings.json`，删掉 `hooks` 里命令含 `webnovel-runtime/hooks/` 的条目。
+
+**你的书一个字都不会动**——书在它自己的目录里，跟这些安装目录没有从属关系。
+
+## 四、钩子做了什么、怎么临时关
+
+| 钩子 | 触发 | 行为 |
+|---|---|---|
+| `guard_runtime_write.py` | 写文件 / 执行命令前 | 只拦"直接改 `.story-system/commits/`、`.webnovel/index.db` 等受保护文件"，其余放行 |
+| `wb_session_start.py` | 会话开始 | 只有当前目录（含祖先）有 `.webnovel/state.json` 时才输出，否则完全静默 |
+
+临时关闭（明确知道后果时）：
+
+```bash
+export WEBNOVEL_DISABLE_RUNTIME_GUARD_HOOK=1
+```
+
+## 五、依赖
+
+运行需要 `pydantic / filelock / aiohttp`（面板另需 `fastapi / uvicorn / watchdog`）。
+
+安装器会依次找：`NOVEL_PY` → 仓库 `.venv` → WorkBuddy 自带解释器 → 系统 `python`，选第一个依赖齐全的。找不到会停下来告诉你命令，**不会偷偷装包**。
+
+## 六、为什么命令里用 `--depth 1`
+
+克隆快、省流量。但如果你想看完整历史：
+
+```bash
+git clone https://github.com/apollo678/webnovel-for-workbuddy.git
+cd webnovel-for-workbuddy && git log --stat
+```
+
+**不要**用 `--depth 1` 来判断这个项目有没有隐藏行为——想看历史就别加这个参数。
+
+## 七、与上游的关系
+
+基于 [lingfengQAQ/webnovel-writer](https://github.com/lingfengQAQ/webnovel-writer)（GPL-3.0）改造，遵循 GPL-3.0，见 `LICENSE` 与 `NOTICE`。
+
+核心引擎 `runtime/scripts/data_modules/` 共 155 个 Python 文件：**143 个与上游逐字节一致**，12 个有改动（路径适配、题材参考回退、会话钩子入口、以及对应测试）。改动处都能用 `git diff` 对照上游核。
+
+## 八、分发时的义务（给你自己看的）
+
+GPL-3.0 不禁止收费，但**分发**（发给学员、客户、朋友）时必须：
+
+1. 一并提供完整源代码（本仓库或同版本的 zip）
+2. 保留 `LICENSE`（GPL-3.0 全文）与 `NOTICE`（原作者署名）
+3. 你基于它做的修改，同样以 GPL-3.0 发布
+
+**只自己用、不往外发**，不受这些约束。

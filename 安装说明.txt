@@ -9,6 +9,11 @@ webnovel for WorkBuddy · 安装说明
 
 仓库地址：https://github.com/apollo678/webnovel-for-workbuddy
 
+如果你习惯命令行，也可以在 WorkBuddy 里说：
+git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HOME/webnovel-wb" && python -X utf8 "$HOME/webnovel-wb/install.py"
+
+（装到了用户目录，不在临时目录里，不会被系统清理。）
+
 一、安装（三个动作）
 --------------------
 1. 把整个压缩包解压到一个你找得到的地方，比如 D:\webnovel-wb
