@@ -1,5 +1,5 @@
 ---
-name: webnovel-write
+name: 写章
 description: 产出可发布章节，完整执行上下文→起草→审查→润色→提交→备份。
 allowed-tools: Read Write Edit Grep Bash Agent AskUserQuestion
 argument-hint: "[章号] [--fast|--minimal]"
@@ -325,7 +325,7 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" run
 
 少打扰确认策略：默认继续推进；只有创作方向、事实一致性、文件覆盖风险或 blocking issue 无法定点处理时才问。需要用户裁决时给 2-3 个有限选项，并说明每个选项影响。
 
-卡住时必须说明卡点、已完成内容和恢复建议：例如“正文和审查报告已保留，保存本章故事事实失败；重新运行 `/webnovel-write {chapter_num}` 会从 data-agent 继续”。不可恢复故障才在最终报告提示 `.webnovel/logs/run_last.log`；平时只保留日志，不打扰作者。
+卡住时必须说明卡点、已完成内容和恢复建议：例如“正文和审查报告已保留，保存本章故事事实失败；重新运行 `/写章 {chapter_num}` 会从 data-agent 继续”。不可恢复故障才在最终报告提示 `.webnovel/logs/run_last.log`；平时只保留日志，不打扰作者。
 
 收尾必须调用作者报告 helper，优先以 helper 输出组织最终回复：
 
@@ -396,7 +396,7 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 
 ```text
 - 接下来可以写下一章：
-  /webnovel-write {next_chapter}
+  /写章 {next_chapter}
 ```
 
 不写 token 统计；如需排查故障，只给日志路径或建议运行 `/webnovel-doctor`。

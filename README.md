@@ -23,7 +23,7 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 **然后做两件事**：
 
 1. **新开一个对话**（技能清单会在开新对话时重新扫描，不必退出整个应用；万一命令没出现再重启）
-2. 打开你**书的文件夹**，输入 `/webnovel-init` 建书，或 `/webnovel-write 45` 接着写
+2. 打开你**书的文件夹**，输入 `/建书` 建书，或 `/写章 45` 接着写
 
 > 换书就换文件夹：这套技能跟着工作区走，不跟着 `cd` 走。
 
@@ -32,6 +32,25 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 **更新**：进目录 `git pull`，再跑一次 `python install.py`（幂等，只覆盖它自己的文件，别人的技能不动）。
 
 **不想用命令行**：本仓库打包了 `一键安装.bat`，解压后双击即可；详细白话步骤见 `安装说明.txt`，上手看 `新手指南.md`；想搞清每个命令背后的提示词结构，看 `技能说明书.md`。
+
+---
+
+## 命令一览
+
+| 命令 | 作用 |
+|---|---|
+| `/建书` | 开新书：收集设定、生成项目骨架 |
+| `/卷规划 2` | 出第 2 卷的卷纲、时间线、章纲 |
+| `/写章 46` | 写第 46 章（可加 `--fast` / `--minimal`） |
+| `/复查 40-45` | 复查已发布的章节 |
+| `/查询 林川` | 查人物、势力、境界、伏笔现状 |
+| `/记偏好 "对话不超过三句"` | 记住写作偏好，之后每章自动带上 |
+| `/体检` | 只读体检（可加 `--deep`） |
+| `/面板` | 启动只读进度面板 |
+
+早期英文写法仍可对照：`webnovel-init` → `/建书`、`webnovel-plan` → `/卷规划`、`webnovel-write` → `/写章`、`webnovel-review` → `/复查`、`webnovel-query` → `/查询`、`webnovel-learn` → `/记偏好`、`webnovel-doctor` → `/体检`、`webnovel-dashboard` → `/面板`。
+
+> 命令名取自各技能 `SKILL.md` 里的 `name` 字段；安装目录仍是英文（`skills/webnovel-write/`），改显示名不动路径。
 
 ---
 
@@ -75,7 +94,7 @@ install.py 会做四件事，覆盖前都先备份：
 
 - Python ≥ 3.10，且能 `import pydantic, filelock, aiohttp`
 - 安装器会依次尝试 `NOVEL_PY`、`.venv/`、WorkBuddy 自带解释器、当前解释器，选中第一个依赖齐全的
-- 面板功能另需 `fastapi / uvicorn / watchdog`（缺失只影响 `/webnovel-dashboard`）
+- 面板功能另需 `fastapi / uvicorn / watchdog`（缺失只影响 `/面板`）
 
 ---
 
@@ -83,14 +102,14 @@ install.py 会做四件事，覆盖前都先备份：
 
 | 命令 | 用途 |
 |---|---|
-| `/webnovel-init` | 初始化新书，生成 `.story-system/`、`.webnovel/`、`正文/`、`大纲/`、`设定集/`、`审查报告/` |
-| `/webnovel-plan 1` | 生成第 1 卷卷纲、时间线和章纲，新增设定回写设定集 |
-| `/webnovel-write 45` | 写第 45 章并提交（支持 `--fast` / `--minimal`） |
-| `/webnovel-review 1-5` | 审查第 1-5 章，产出报告并回写指标 |
-| `/webnovel-query 萧炎` | 查角色、伏笔、境界、势力、金手指状态 |
-| `/webnovel-learn "这个钩子有效"` | 把当前会话的成功写法写进项目记忆 |
-| `/webnovel-dashboard` | 起只读面板，看状态、实体图谱、章节正文 |
-| `/webnovel-doctor --chapter 12` | 只读体检：目录、JSON、SQLite、RAG、依赖、面板产物 |
+| `/建书` | 初始化新书，生成 `.story-system/`、`.webnovel/`、`正文/`、`大纲/`、`设定集/`、`审查报告/` |
+| `/卷规划 1` | 生成第 1 卷卷纲、时间线和章纲，新增设定回写设定集 |
+| `/写章 45` | 写第 45 章并提交（支持 `--fast` / `--minimal`） |
+| `/复查 1-5` | 审查第 1-5 章，产出报告并回写指标 |
+| `/查询 萧炎` | 查角色、伏笔、境界、势力、金手指状态 |
+| `/记偏好 "这个钩子有效"` | 把当前会话的成功写法写进项目记忆 |
+| `/面板` | 起只读面板，看状态、实体图谱、章节正文 |
+| `/体检 --chapter 12` | 只读体检：目录、JSON、SQLite、RAG、依赖、面板产物 |
 
 写章是完整六步：**预检 → 上下文 → 起草 → 审查 → 提交 → 备份**，不许并步、跳步、伪造审查。
 

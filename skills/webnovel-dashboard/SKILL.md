@@ -1,5 +1,5 @@
 ---
-name: webnovel-dashboard
+name: 面板
 description: 启动只读小说管理面板，查看项目状态、实体图谱与章节内容。
 allowed-tools: Bash Read
 ---
