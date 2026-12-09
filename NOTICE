@@ -1,0 +1,35 @@
+webnovel for WorkBuddy
+======================
+
+This product is a derivative work of:
+
+    lingfengQAQ/webnovel-writer
+    https://github.com/lingfengQAQ/webnovel-writer
+
+Original work licensed under the GNU General Public License v3.0.
+
+Modifications in this product:
+
+- Retargeted the host integration from Claude Code to WorkBuddy
+  (host config directory, environment variable contract, subagent addressing,
+  hook registration, skill installation layout).
+- Replaced host-specific release/packaging tooling with a WorkBuddy installer
+  and a post-install verifier.
+- Removed packaging manifests that only applied to the original host.
+- Adjusted reference-file resolution so that project-level overrides fall back
+  to the bundled runtime copies instead of silently resolving to a missing path.
+
+Prompt content, writing rules, review criteria, references and data schemas are
+inherited from the original work.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+this program. If not, see <https://www.gnu.org/licenses/>.
