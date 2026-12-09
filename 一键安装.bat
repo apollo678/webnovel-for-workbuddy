@@ -58,7 +58,7 @@ echo ============================================
 echo   Done.
 echo   1. Open a NEW conversation (restart only if commands do not appear).
 echo   2. Open the FOLDER of your book (the one with .webnovel inside).
-echo   3. Type: /体检
+echo   3. Type: /体检当前项目
 echo ============================================
 echo.
 pause

@@ -1,6 +1,6 @@
 ---
-name: 体检
-description: 对网文项目做只读体检/诊断（/体检）——检查目录、文件、JSON、SQLite、RAG 配置、依赖与 Dashboard 构建产物是否完整。
+name: 体检当前项目
+description: 对网文项目做只读体检/诊断（/体检当前项目）——检查目录、文件、JSON、SQLite、RAG 配置、依赖与 Dashboard 构建产物是否完整。
 version: 0.1.0
 allowed-tools: Read Bash
 argument-hint: "[--chapter N] [--deep]"

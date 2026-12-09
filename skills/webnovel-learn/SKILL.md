@@ -1,5 +1,5 @@
 ---
-name: 记偏好
+name: 记住朕的偏好
 description: 从当前会话提取成功写作模式并写入 project_memory.json
 allowed-tools: Read Bash
 argument-hint: "[要记住的写作经验]"
@@ -8,7 +8,7 @@ argument-hint: "[要记住的写作经验]"
 > **资源定位**：本技能安装在 `~/.workbuddy/skills/webnovel-learn/`，下文所有 `references/...` 路径都相对该目录；脚本与运行时资源走 `${NOVEL_ROOT}`（即 `~/.workbuddy/webnovel-runtime`）。
 > **边界**：当前目录（含祖先）没有 `.webnovel/state.json` 时，直接告诉用户"这里不是书项目"并停下；不要用 Glob/搜索去磁盘上找其他书，也不要把别的书当成当前项目。
 
-# /记偏好
+# /记住朕的偏好
 
 ## Project Root Guard（必须先确认）
 
@@ -29,7 +29,7 @@ export PROJECT_ROOT="$(python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-roo
 ## 执行流程
 
 1. 读取 `"$PROJECT_ROOT/.webnovel/state.json"` 的 `progress.current_chapter` 作为当前章节号；缺失则用 `source_chapter: null`，不阻断。
-2. 解析用户输入（`/记偏好` 后的经验文本；为空则取本次对话中用户认可的写法），归类 `pattern_type`（hook/pacing/dialogue/payoff/emotion/format/other，无法归类用 `other`）。
+2. 解析用户输入（`/记住朕的偏好` 后的经验文本；为空则取本次对话中用户认可的写法），归类 `pattern_type`（hook/pacing/dialogue/payoff/emotion/format/other，无法归类用 `other`）。
 3. 调用 `project-memory add-pattern` 写入，不得手写或拼接 JSON：
 
 ```bash
