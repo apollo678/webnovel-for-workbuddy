@@ -372,6 +372,8 @@ def test_write_skill_final_report_covers_commit_projection_and_backup():
         assert required in text
     assert "chapter-commit rejected" in text
     assert "最终状态不得写“已完成”" in text
+    # 模式名：中文为主，旧英文别名作为兼容写法仍需在 SKILL.md 中保留说明
+    assert "轻量审查" in text and "不审查" in text
     assert "--fast" in text and "--minimal" in text
     assert "projection retry" in text
 

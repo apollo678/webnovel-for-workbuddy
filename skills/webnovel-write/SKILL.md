@@ -2,7 +2,7 @@
 name: 写正文
 description: 产出可发布章节，完整执行上下文→起草→审查→润色→提交→备份。
 allowed-tools: Read Write Edit Grep Bash Agent AskUserQuestion
-argument-hint: "[章号] [--fast|--minimal]"
+argument-hint: "[章号] [轻量审查|不审查]"
 ---
 
 > **资源定位**：本技能安装在 `~/.workbuddy/skills/webnovel-write/`，下文所有 `references/...` 路径都相对该目录；脚本与运行时资源走 `${NOVEL_ROOT}`（即 `~/.workbuddy/webnovel-runtime`）。
@@ -16,11 +16,13 @@ argument-hint: "[章号] [--fast|--minimal]"
 
 ## 模式
 
-| 模式 | 流程 |
-|------|------|
-| 默认 | Step 1→2→3→4→5→6 |
-| `--fast` | Step 1→2→3(轻量)→4→5→6 |
-| `--minimal` | Step 1→2→3(写 no-review artifact)→4(仅排版)→5→6 |
+| 模式 | 流程 | 旧写法（仍兼容） |
+|------|------|------|
+| 默认 | Step 1→2→3→4→5→6 | — |
+| **轻量审查** | Step 1→2→3(轻量)→4→5→6 | `--fast` |
+| **不审查** | Step 1→2→3(写 no-review artifact)→4(仅排版)→5→6 | `--minimal` |
+
+> 用户说「轻量审查」或「不审查」即进入对应模式；旧写法 `--fast` / `--minimal` 等价，两种都认。
 
 ## 硬规则
 
@@ -154,7 +156,7 @@ reviewer 只返回 JSON；主流程负责用 `Write` 把返回的 JSON 写入 `$
 }
 ```
 
-reviewer 跳过、失败、输出不完整、`--minimal` 写 no-review artifact、blocking issue、维度跳过或耗时异常，必须写入 `problems` / `auto_handled`，不得在最终报告中静默。
+reviewer 跳过、失败、输出不完整、「不审查」 写 no-review artifact、blocking issue、维度跳过或耗时异常，必须写入 `problems` / `auto_handled`，不得在最终报告中静默。
 
 ```bash
 . "${WORKBUDDY_CONFIG_DIR:-$HOME/.workbuddy}/webnovel-runtime/env.sh"
@@ -166,13 +168,13 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" rev
   --save-metrics
 ```
 
-审查只跑一轮，reviewer 只调用一次。`blocking=true` 的问题在不改剧情、不破设定的前提下定点修复后直接进 Step 4，不重新调用 reviewer；确实无法修复的 blocking 问题用 `AskUserQuestion` 让用户裁决（接受当前版本 / 手动修复 / 放弃）。非 blocking issue 交给 Step 4 处理。`--fast` 只检查 setting/timeline/continuity。
+审查只跑一轮，reviewer 只调用一次。`blocking=true` 的问题在不改剧情、不破设定的前提下定点修复后直接进 Step 4，不重新调用 reviewer；确实无法修复的 blocking 问题用 `AskUserQuestion` 让用户裁决（接受当前版本 / 手动修复 / 放弃）。非 blocking issue 交给 Step 4 处理。「轻量审查」 只检查 setting/timeline/continuity。
 
-`--minimal` 不调用 reviewer 与 `review-pipeline`，但必须**覆盖写入**本章新的 no-review `review_results.json`（禁止复用旧 artifact），使 Step 5 提交链有有效 `--review-result`（成功标准“审查已落库”对 `--minimal` 的豁免仍成立）：
+「不审查」 不调用 reviewer 与 `review-pipeline`，但必须**覆盖写入**本章新的 no-review `review_results.json`（禁止复用旧 artifact），使 Step 5 提交链有有效 `--review-result`（成功标准“审查已落库”对 「不审查」 的豁免仍成立）：
 
 ```bash
 . "${WORKBUDDY_CONFIG_DIR:-$HOME/.workbuddy}/webnovel-runtime/env.sh"
-python -X utf8 -c "import json,os; from pathlib import Path; root=Path(os.environ['PROJECT_ROOT']); ch=int('{chapter_num}'); p=root/'.webnovel'/'tmp'/'review_results.json'; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps({'chapter':ch,'issues':[],'issues_count':0,'blocking_count':0,'has_blocking':False,'summary':'minimal mode: reviewer skipped by user-selected --minimal flow','review_skipped':True,'review_mode':'minimal'},ensure_ascii=False,indent=2),encoding='utf-8')"
+python -X utf8 -c "import json,os; from pathlib import Path; root=Path(os.environ['PROJECT_ROOT']); ch=int('{chapter_num}'); p=root/'.webnovel'/'tmp'/'review_results.json'; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps({'chapter':ch,'issues':[],'issues_count':0,'blocking_count':0,'has_blocking':False,'summary':'不审查模式：按用户选择跳过 reviewer','review_skipped':True,'review_mode':'minimal'},ensure_ascii=False,indent=2),encoding='utf-8')"
 ```
 
 ### Step 4：润色
@@ -181,7 +183,7 @@ python -X utf8 -c "import json,os; from pathlib import Path; root=Path(os.enviro
 
 顺序：修复非 blocking issue → 风格适配 → 排版 → Anti-AI 终检。
 
-只改表达不改事实。`anti_ai_force_check=fail` 时不进 Step 5。`--minimal` 仅排版。
+只改表达不改事实。`anti_ai_force_check=fail` 时不进 Step 5。「不审查」 仅排版。
 
 ### Step 5：提交
 
@@ -340,9 +342,9 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 ## 充分性闸门
 
 1. 正文文件存在且非空
-2. 审查已落库（`--minimal` 除外）
+2. 审查已落库（「不审查」 除外）
 3. blocking=true 必须在 Step 3 定点修复或经用户裁决
-4. anti_ai_force_check=pass（`--minimal` 除外）
+4. anti_ai_force_check=pass（「不审查」 除外）
 5. accepted CHAPTER_COMMIT，projection 五项 done/skipped
 6. chapter_status=committed（projection 自动推进）
 7. `write-gate` 的 prewrite / precommit / postcommit 均通过
@@ -384,7 +386,7 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 
 状态规则：
 - `chapter-commit rejected`、任一 `write-gate` failed、projection failed 时，最终状态不得写“已完成”。
-- `--fast` 和 `--minimal` 的跳过项必须说明；`--minimal` 跳过审查时归入“已自动处理”或“建议确认”，不得假装已完成完整审查。
+- 「轻量审查」 和 「不审查」 的跳过项必须说明；「不审查」 跳过审查时归入“已自动处理”或“建议确认”，不得假装已完成完整审查。
 - projection retry 发生时必须说明已自动处理和最终结果。
 
 异常分类：

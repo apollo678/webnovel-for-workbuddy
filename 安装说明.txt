@@ -26,7 +26,7 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 
 装完只做一件事：**新开一个对话**。
 （技能清单在开新对话时会重新扫描，不需要退出整个 WorkBuddy。
-万一新对话里 /webnovel- 命令还是没出现，再退出重开一次。）
+万一新对话里 /朕要创建新书 等中文命令还是没出现，再退出重开一次。）
 
 
 二、确认装好了
