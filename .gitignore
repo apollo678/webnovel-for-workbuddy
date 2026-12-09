@@ -8,3 +8,4 @@ dist/
 *.log
 .vscode/
 .idea/
+.tmp_story_system_engine/
