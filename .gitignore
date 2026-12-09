@@ -4,7 +4,7 @@ __pycache__/
 .pytest_cache/
 .tmp/
 .wb-product.json
-dist/
+/dist/
 *.log
 .vscode/
 .idea/
