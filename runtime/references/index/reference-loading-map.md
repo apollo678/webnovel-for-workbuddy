@@ -35,8 +35,9 @@
 | webnovel-plan | Step 7 | 需要追读力分析 | `references/reading-power-taxonomy.md` | 区段 | 按需取 `## 一、钩子类型` / `## 二、爽点模式` / `## 三、即时满足/微兑现` |
 | webnovel-plan | Step 7 | 需要章纲细化 | `skills/webnovel-plan/references/outlining/chapter-planning.md` | 区段 | `## 10. 结构化节点规范（CBN/CPNs/CEN）`；需模板时加 `## 7. 章节规划模板` |
 | webnovel-plan | Step 6/7 | 特定题材节奏 | `skills/webnovel-plan/references/outlining/genre-volume-pacing.md` | 全文 | — |
-| webnovel-write | Step 4 | always | `skills/webnovel-write/references/polish-guide.md` | 全文 | — |
+| webnovel-write | Step 4 | always | `skills/webnovel-write/references/polish-guide.md` | 区段 | 主路径 `## 2. 执行顺序（必须按序）`；Anti-AI 终检 `## 2A. Anti-AI 检测细则` / `## Phase 1 增补：Anti-AI 规范（7层，原版）` |
 | webnovel-write | Step 4 | always | `skills/webnovel-write/references/writing/typesetting.md` | 全文 | — |
+| webnovel-write | Step 4 | always | `skills/webnovel-write/references/style-adapter.md` | 全文 | — |
 | webnovel-review | Step 2 | always | `references/shared/core-constraints.md` | 全文 | — |
 | webnovel-review | Step 2 | always | `references/review-schema.md` | 全文 | — |
 | webnovel-review | Step 2 | 审查涉及爽点或钩子分析 | `references/shared/cool-points-guide.md` | 区段 | 所需爽点维度段；题材适配取 `## 九、题材适配` |
@@ -96,9 +97,7 @@
 
 | 文件 | 现状 |
 |------|------|
-| `skills/webnovel-write/references/style-variants.md` | 已 stub 化，可论证内容并入 `SKILL.md` Step 2 |
-| `skills/webnovel-write/references/anti-ai-guide.md` | 已 stub 化，内容并入 `SKILL.md` Step 2「写作原则」 |
-| `skills/webnovel-write/references/style-adapter.md` | 已 stub 化，内容并入 `polish-guide.md` |
+| `skills/webnovel-write/references/style-variants.md` | 未在当前 write 流程中直接加载 |
 | `skills/webnovel-write/references/writing/combat-scenes.md` | 已 stub 化，正文迁至 CSV `场景写法` |
 | `skills/webnovel-write/references/writing/dialogue-writing.md` | 已 stub 化，正文迁至 CSV `写作技法` |
 | `skills/webnovel-write/references/writing/emotion-psychology.md` | 已 stub 化，正文迁至 CSV `写作技法` |

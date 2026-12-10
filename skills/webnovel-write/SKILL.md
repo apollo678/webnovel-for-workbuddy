@@ -123,30 +123,7 @@ Task:
 
 ### Step 2：起草正文
 
-只根据任务书起草，不额外查资料。只输出纯正文，无占位符、无小标题、无元叙述。有结构化节点时围绕 CBN→CPNs→CEN 展开。
-
-#### 写作原则（起草时直接生效）
-
-**三条降维标准**——发现自己在"炫技"或"显文笔"，立刻退回大白话：
-
-| 词性 | 标准 | 常见错法 |
-|---|---|---|
-| 名词 | 符合角色的真实处境与本土环境 | 翻译腔、伪精致：廉价香水、刺鼻发胶、华贵毛毯 |
-| 动词 | 人物本能的物理动作 | 端着的书面动词：摩挲、勾勒、交织、凝望 → 摸、抓、缠、盯 |
-| 形容词 / 比喻 | 读者不用想就能出画面 | 生造词、抽象修饰、矫情比喻 → 大白话 |
-
-**八条 LLM 固有倾向**——写的时候就得对抗，不要留到润色阶段：
-
-1. 每段写完整闭环（起因→经过→结果→感悟）→ 删掉感悟，留余味
-2. 用副词修饰一切（缓缓 / 淡淡 / 微微 / 轻轻）→ 删副词，用具体动作
-3. 所有角色同一套反应（瞳孔微缩 / 心中一凛）→ 给每个角色专属微动作
-4. 对话像辩论赛，每句都完整回应 → 带潜台词，允许打断、答非所问
-5. 情绪贴标签（他感到愤怒）→ 生理反应 + 微动作
-6. 信息均匀分布 → 制造疏密，有的段落只有一句话
-7. 章末安全着陆、冲突全解决 → 至少留一个未解决
-8. 展示完再补一句解释 → 删解释，信任读者
-
-**开头与钩子**：连续两章不要用同一种开场方式和同一种钩子类型。读者会腻，这一点可以直接验证。
+只根据任务书起草。不加载 core-constraints/anti-ai-guide（已内化到任务书）。只输出纯正文，无占位符。有结构化节点时围绕 CBN→CPNs→CEN 展开。中文思维写作。
 
 ### Step 3：审查
 
@@ -200,15 +177,13 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" rev
 python -X utf8 -c "import json,os; from pathlib import Path; root=Path(os.environ['PROJECT_ROOT']); ch=int('{chapter_num}'); p=root/'.webnovel'/'tmp'/'review_results.json'; p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps({'chapter':ch,'issues':[],'issues_count':0,'blocking_count':0,'has_blocking':False,'summary':'不审查模式：按用户选择跳过 reviewer','review_skipped':True,'review_mode':'minimal'},ensure_ascii=False,indent=2),encoding='utf-8')"
 ```
 
-### Step 4：修整
+### Step 4：润色
 
-`references/polish-guide.md` 全文读（已从 351 行精简到 132 行）。`references/writing/typesetting.md` 全文读。`style-adapter.md` 的内容已并入 polish-guide，不再单独读。
+`references/polish-guide.md` 区段读：先 `Grep` 匹配 `^#{1,3} ` 定位锚点行号，再 `Read` 的 offset/limit 取段——主路径取 `## 2. 执行顺序（必须按序）`；Anti-AI 终检单独区段取 `## 2A. Anti-AI 检测细则` 与 `## Phase 1 增补：Anti-AI 规范（7层，原版）`（词库段），不全文读。`references/writing/typesetting.md`、`references/style-adapter.md` 短文件，全文读。
 
-顺序：修复审查问题（critical/high 优先）→ 切病灶 → 排版检查。
+顺序：修复非 blocking issue → 风格适配 → 排版 → Anti-AI 终检。
 
-**只切病灶，不重写**：除 polish-guide 列出的五类病灶与行文病灶外，原文逐字保留；拿不准的一律不动。不得新增剧情、动作、心理、环境描写。
-
-`anti_ai_force_check` 改为记录字段：如实标注修整后仍存在的明显 AI 痕迹处数，**不作进入 Step 5 的门禁**。「不审查」仅排版。
+只改表达不改事实。`anti_ai_force_check=fail` 时不进 Step 5。「不审查」 仅排版。
 
 ### Step 5：提交
 
@@ -369,14 +344,14 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 1. 正文文件存在且非空
 2. 审查已落库（「不审查」 除外）
 3. blocking=true 必须在 Step 3 定点修复或经用户裁决
-4. `anti_ai_force_check` 已记录（只记录遗留处数，不作门禁）
+4. anti_ai_force_check=pass（「不审查」 除外）
 5. accepted CHAPTER_COMMIT，projection 五项 done/skipped
 6. chapter_status=committed（projection 自动推进）
 7. `write-gate` 的 prewrite / precommit / postcommit 均通过
 
 ## 失败恢复
 
-审查缺失→重跑 Step 3。摘要/状态/记忆缺失→重跑 Step 5。修整失真（改动超出病灶范围）→回 Step 4 恢复原文后重跑 Step 5。
+审查缺失→重跑 Step 3。摘要/状态/记忆缺失→重跑 Step 5。润色失真→回 Step 4 修复后重跑 Step 5。
 
 ## 作者友好最终报告契约
 
