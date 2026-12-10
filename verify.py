@@ -417,6 +417,66 @@ def c_hook_guard_protocol() -> str:
     return "受保护路径→deny / 普通文件→放行 / 绕过命令→deny"
 
 
+def c_hooks_fail_open() -> str:
+    """hooks 命令必须在脚本不存在时静默放行，不能 fail-closed 锁死工具。
+
+    宿主对 PreToolUse 是「钩子失败即拒绝」；旧写法直接执行项目级 runtime 里的
+    脚本，工作区被删/挪走后就会把 Bash/Write/Edit 全部拦死。这里从实际写入的
+    settings.json 取出命令，验证引导代码在脚本缺失时 exit 0，且脚本存在时
+    仍能正确转发 deny 协议（stdin / SystemExit 没被 runpy 弄丢）。
+    """
+    settings = WB_HOME / "settings.json"
+    if not settings.is_file():
+        raise FileNotFoundError(settings)
+    data = json.loads(settings.read_text(encoding="utf-8"))
+    commands: list[str] = []
+    for entries in (data.get("hooks") or {}).values():
+        for entry in entries or []:
+            for hook in entry.get("hooks", []) or []:
+                cmd = str(hook.get("command", ""))
+                if "webnovel-runtime/hooks/" in cmd.replace("\\", "/") and " -c " in cmd:
+                    commands.append(cmd)
+    if not commands:
+        raise CheckFailed("settings.json 里没有自守卫 hooks 命令（仍是直接执行脚本的旧写法）")
+
+    parts = re.findall(r'"([^"]*)"', commands[0])
+    if len(parts) != 3:
+        raise CheckFailed(f"hooks 命令结构异常（引号块 {len(parts)} 个）：{commands[0][:160]}")
+    py_exe, code, script = parts
+    if "isfile" not in code or "runpy" not in code:
+        raise CheckFailed("hooks 命令缺少自守卫逻辑（isfile + runpy）")
+
+    # a) 脚本缺失 → exit 0、零输出：绝不能让宿主「失败即拒绝」
+    missing = str(WB_HOME / "__wnb_missing_hook__.py")
+    proc = subprocess.run(
+        [py_exe, "-X", "utf8", "-c", code, missing],
+        input="{}", capture_output=True, text=True, timeout=30, env=base_env(),
+    )
+    if proc.returncode != 0 or proc.stdout.strip():
+        raise CheckFailed(
+            f"悬空钩子未静默放行（exit {proc.returncode}）：{(proc.stdout + proc.stderr)[:200]}"
+        )
+
+    # b) 脚本存在 → deny 协议仍完整转发
+    guard = RUNTIME / "hooks" / "guard_runtime_write.py"
+    payload = {"tool_name": "Bash", "tool_input": {"command": "echo x > .webnovel/index.db"}}
+    proc2 = subprocess.run(
+        [py_exe, "-X", "utf8", "-c", code, str(guard)],
+        input=json.dumps(payload, ensure_ascii=False),
+        capture_output=True, text=True, timeout=30, env=base_env(),
+    )
+    if proc2.returncode != 2:
+        raise CheckFailed(f"引导器未转发 deny 协议（exit {proc2.returncode}）：{(proc2.stdout + proc2.stderr)[:200]}")
+    try:
+        decision = json.loads(proc2.stdout)["hookSpecificOutput"]["permissionDecision"]
+    except Exception as exc:
+        raise CheckFailed(f"引导器输出不是 deny JSON：{proc2.stdout[:200]}（{exc}）")
+    if decision != "deny":
+        raise CheckFailed(f"引导器 permissionDecision={decision}，预期 deny")
+
+    return "脚本缺失→静默放行；脚本存在→deny 协议正常转发"
+
+
 def c_hook_gate() -> str:
     """SessionStart 包装器在非网文项目里必须完全静默。"""
     hook = RUNTIME / "hooks" / "wb_session_start.py"
@@ -651,6 +711,7 @@ CHECKS = [
     ("子代理寻址与角色文件", c_agent_calls),
     ("hooks 注册与 matcher 语义", c_hooks_installed),
     ("钩子阻断协议（模拟 payload）", c_hook_guard_protocol),
+    ("hooks 自守卫（悬空不锁死工具）", c_hooks_fail_open),
     ("钩子静默门", c_hook_gate),
     ("写章主链（建书→提交→投影）", c_write_chain),
     ("断点续跑与作者报告", c_resume_and_report),

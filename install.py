@@ -12,8 +12,9 @@ webnovel for WorkBuddy · 安装器
    每份 SKILL.md 副本（让技能自包含，不依赖宿主注入的环境变量）
 3. 生成 env.sh（写入解析好的 Python 解释器与安装路径）
 4. 把两道护栏 hooks 写进 settings.json：工作区写一份，WorkBuddy 全局
-   ~/.workbuddy/settings.json 也写一份（宿主只保证读后者；只写两条命令文本，
-   不往用户级放技能或运行时）
+   ~/.workbuddy/settings.json 也写一份（宿主只保证读后者；只写命令文本，
+   不往用户级放技能或运行时）。命令自带自守卫：脚本不存在时静默放行，
+   不会因为工作区被删而把 Bash/Write/Edit 锁死。
 
 所有覆盖动作都先备份，失败不清空原目录。
 """
@@ -239,6 +240,24 @@ def _hook_entry(event: str, matcher: str | None, command: str) -> dict:
     return entry
 
 
+def _guard_command(py: Path, script_name: str) -> str:
+    """生成 hooks 命令：脚本不在时静默放行，绝不 fail-closed。
+
+    宿主对 PreToolUse 是「钩子失败即拒绝」。旧写法直接执行项目级 runtime 里的
+    脚本，一旦那个工作区被删/挪走，脚本找不到、钩子报错，Bash/Write/Edit
+    会被全部拦死，形成「要装脚本得先跑脚本」的死锁。
+    现在先检查文件存在：不存在直接 exit 0；存在才用 runpy 执行，
+    stdin / __file__ / SystemExit 都能正确转发，行为与原脚本一致。
+    """
+    script = (RUNTIME_DST / "hooks" / script_name).as_posix()
+    code = (
+        "import os,sys,runpy;"
+        "p=sys.argv[1];"
+        "sys.exit(0) if not os.path.isfile(p) else runpy.run_path(p,run_name='__main__')"
+    )
+    return f'"{py.as_posix()}" -X utf8 -c "{code}" "{script}"'
+
+
 def _install_hooks_into(py: Path, settings: Path) -> None:
     # 干净机器上可能还没有 settings.json：直接建一个，避免"安装跳过、自检却报 FAIL"。
     if not settings.exists():
@@ -273,14 +292,13 @@ def _install_hooks_into(py: Path, settings: Path) -> None:
             kept.append(entry)
         hooks[event] = kept
 
-    py_cmd = f'"{py.as_posix()}" -X utf8'
     plan = [
         # SessionStart 的 matcher 是会话来源（startup/resume/clear/compact），不是工具名。
         # 不写 "*"（可能永不命中），也不省略（省略究竟是"全匹配"还是"不匹配"没有明确保证），
         # 直接列出全部合法值——两种语义下都能命中。
-        ("SessionStart", "startup|resume|clear|compact", f'{py_cmd} "{RUNTIME_DST.as_posix()}/hooks/wb_session_start.py"'),
-        ("PreToolUse", "Write|Edit|MultiEdit", f'{py_cmd} "{RUNTIME_DST.as_posix()}/hooks/guard_runtime_write.py"'),
-        ("PreToolUse", "Bash", f'{py_cmd} "{RUNTIME_DST.as_posix()}/hooks/guard_runtime_write.py"'),
+        ("SessionStart", "startup|resume|clear|compact", _guard_command(py, "wb_session_start.py")),
+        ("PreToolUse", "Write|Edit|MultiEdit", _guard_command(py, "guard_runtime_write.py")),
+        ("PreToolUse", "Bash", _guard_command(py, "guard_runtime_write.py")),
     ]
     for event, matcher, command in plan:
         hooks.setdefault(event, []).append(_hook_entry(event, matcher, command))
@@ -386,6 +404,10 @@ def main() -> int:
         help="显式指定工作区目录（默认取 CODEBUDDY_PROJECT_DIR 或当前目录）",
     )
     ap.add_argument("--prune", action="store_true", help="把安装目录里的历史备份归并到一个目录")
+    ap.add_argument(
+        "--hooks-only", action="store_true",
+        help="只重写 hooks（修复悬空钩子把 Bash/Write/Edit 锁死），不装技能与运行时",
+    )
     args = ap.parse_args()
 
     label = configure_target(args.workspace)
@@ -398,6 +420,14 @@ def main() -> int:
 
     if args.dry_run:
         log("  dry-run：仅解析环境，不写盘")
+        return 0
+
+    if args.hooks_only:
+        # 被旧版悬空钩子锁死时，Bash/Write/Edit 全不可用；PowerShell 不在
+        # PreToolUse 的 matcher 里，可用它跑这一支，把命令换成自守卫版本解锁。
+        install_hooks(py)
+        log("  hooks 已重写为自守卫版本：脚本不存在时会静默放行，不会再拦死工具。")
+        log("  下一步：新开一个对话让 hooks 生效；要在某工作区正式使用，再跑一次完整安装。")
         return 0
 
     if args.prune:
@@ -415,8 +445,9 @@ def main() -> int:
     ok = smoke_test(env, py)
     log("")
     log("完成。" if ok else "安装完成，但冒烟测试未通过，请检查上面的报错。")
+    log("钩子已带自守卫：以后这个工作区被删/挪走，脚本找不到也会静默放行，不会锁死工具。")
     log("下一步：在这个工作区新开一个对话；中文命令只在本工作区可见，换工作区需重新装一次。")
-    log(f'想做完整 14 项自检：python -X utf8 "{(HERE / "verify.py").as_posix()}"')
+    log(f'想做完整 15 项自检：python -X utf8 "{(HERE / "verify.py").as_posix()}"')
     log("然后在书籍目录里输入 /朕要创建新书 建书，或 /写正文 45 续写。")
     return 0 if ok else 1
 

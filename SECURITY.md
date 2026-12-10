@@ -12,10 +12,12 @@
 |---|---|
 | `<工作区>/.workbuddy/skills/webnovel-*` | 8 个技能（纯文本 md 与小脚本） |
 | `<工作区>/.workbuddy/webnovel-runtime/` | 运行时：Python 脚本、参考库、模板、面板、env.sh |
-| `<工作区>/.workbuddy/settings.json` | 合并两条 hook 配置（改前自动备份） |
-| `~/.workbuddy/settings.json`（WorkBuddy 全局配置） | 同一组 hooks，**只有两条命令文本**，不含任何技能或运行时文件；命令指向本次安装的 runtime 绝对路径 |
+| `<工作区>/.workbuddy/settings.json` | 合并 hooks 配置（改前自动备份） |
+| `~/.workbuddy/settings.json`（WorkBuddy 全局配置） | 同一组 hooks，**只有命令文本**，不含任何技能或运行时文件；命令自带自守卫，脚本不存在时静默放行 |
 
 为什么还要写全局那份：宿主只保证读用户级/全局的 `settings.json`，工作区那份是否被读取未证实。只写 hooks 命令文本，是为了让护栏不会因为「装到工作区」而悄悄失效；技能和运行时一概不往用户级放。
+
+**命令为什么带自守卫**：宿主对 `PreToolUse` 是「钩子失败即拒绝」。旧版命令直接执行项目级 runtime 里的脚本，一旦那个工作区被删/挪走，脚本找不到、钩子报错，Bash/Write/Edit 会被全部拦死。现在命令先检查文件在不在，不在就 `exit 0` 放行；在才用 `runpy` 执行（stdin、退出码、`__file__` 都正确转发）。所以最坏情况只是护栏暂时失效，绝不会锁死工具。
 
 另外一处是文本改写，不是新增文件：安装副本的 `SKILL.md` 会把源码里通用的 `env.sh` 定位行替换成本次安装的绝对路径（8 个技能共 49 处）。原因是宿主注入的 `WORKBUDDY_CONFIG_DIR` 恒为用户级、不随工作区变，不固化路径技能会找不到运行时。
 
@@ -72,6 +74,14 @@ rm -rf <工作区>/.workbuddy/webnovel-runtime
 ```bash
 export WEBNOVEL_DISABLE_RUNTIME_GUARD_HOOK=1
 ```
+
+**已经被旧版钩子锁死怎么办**（Bash / Write / Edit 全被拦）：用 **PowerShell** 执行下面这句——它不在 `PreToolUse` 的 matcher 范围内，所以不会被拦：
+
+```powershell
+python -X utf8 "$HOME/webnovel-wb/install.py" --hooks-only
+```
+
+它只重写 hooks、不装技能与运行时；新的自守卫命令在脚本缺失时直接放行，工具立刻恢复。改完新开一个对话生效。
 
 ## 五、依赖
 

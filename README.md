@@ -23,7 +23,7 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 海外访问慢时可换 Gitee 镜像（把域名换掉即可）。
 
 装完会跑一次冒烟测试（确认命令行能起来），输出「完成。」即装好了。
-想做完整的 14 项自检，在这个工作区再跑一次
+想做完整的 15 项自检，在这个工作区再跑一次
 `python -X utf8 "$HOME/webnovel-wb/verify.py"`，看到「全部通过」就没问题。
 
 **然后做两件事**：
@@ -73,7 +73,7 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 
 ```bash
 python -X utf8 install.py
-python -X utf8 verify.py       # 自检当前工作区的安装：14 项应全部 PASS（无 Git Bash 时其中 3 项转 SKIP）
+python -X utf8 verify.py       # 自检当前工作区的安装：15 项应全部 PASS（无 Git Bash 时其中 3 项转 SKIP）
 ```
 
 install.py 会做四件事，覆盖前都先备份：
@@ -81,7 +81,7 @@ install.py 会做四件事，覆盖前都先备份：
 1. `runtime/` → 当前工作区 `.workbuddy/webnovel-runtime/`
 2. `skills/*` → 当前工作区 `.workbuddy/skills/`，**并把 env.sh 的绝对路径写进每份 SKILL.md 副本**
 3. 生成 `env.sh`（写入解析到的 Python 解释器与本次安装路径）
-4. 把两道护栏钩子合并进 `settings.json`（工作区写一份，WorkBuddy 全局配置也写一份——宿主只保证读后者）
+4. 把两道护栏钩子写进 `settings.json`：工作区写一份，WorkBuddy 全局配置也写一份（宿主只保证读后者）。**命令自带自守卫**——先检查脚本文件在不在，不在就静默放行，不会因为工作区被删/挪走而把 Bash/Write/Edit 锁死
 
 目标目录固定是 `<当前工作区>/.workbuddy`（取 `CODEBUDDY_PROJECT_DIR`，没有就用当前目录）；
 `--workspace DIR` 可显式指定别的工作区。
@@ -89,14 +89,14 @@ install.py 会做四件事，覆盖前都先备份：
 若技能沿用源码里的通用写法，第一个 bash 块就会去用户级找 env.sh 而落空。
 
 参数：`--workspace DIR` 指定工作区、`--no-hooks` 不动配置、`--dry-run` 只解析环境不写盘、
-`--prune` 归并历史备份。
+`--prune` 归并历史备份、`--hooks-only` 只重写 hooks（用于解锁被旧版悬空钩子拦死的工具）。
 
 ### 自检做什么
 
 `verify.py` 分三层，不是查文件存在，而是查链路能不能跑：
 
 - **环境层**：env.sh 能被 bash 正确 source 且裸 `python` 命中依赖环境；依赖可导入；8 个技能落位；无宿主残留写法
-- **协议层**：5 处子代理都走 `general-purpose` 且 4 份角色文件齐全；hooks 已注册且 matcher 语义正确；用模拟 payload 实跑护栏，确认"受保护路径→deny / 普通文件→放行 / 重定向绕过→deny"
+- **协议层**：5 处子代理都走 `general-purpose` 且 4 份角色文件齐全；hooks 已注册且 matcher 语义正确；用模拟 payload 实跑护栏，确认"受保护路径→deny / 普通文件→放行 / 重定向绕过→deny"；再模拟钩子脚本缺失，确认它静默放行而不是把工具锁死
 - **主链层**：真建一本书，跑完 `合同树 → 写前闸门 → 正文 → 审查流水线 → chapter-commit(accepted) → 投影 → 提交后闸门 → 状态推进`，再验断点续跑与作者报告
 
 没有 Git Bash 的机器上，env.sh、命令块语法、命令块实跑三项会标 SKIP（共 3 项），其余照常跑。
@@ -213,11 +213,14 @@ WorkBuddy 不为"某个插件里的 agent"注册命名空间。技能里改用 `
 | `where` 找不到书 | 在书目录里执行，或 `webnovel.py use <书目录>` 绑定一次 |
 | 换窗口后定位不到书 | 检查书项目里有没有 `.workbuddy/.webnovel-current-project` 指针；重跑一次 `use` |
 | 面板打不开 | 装 `runtime/dashboard/requirements.txt` 的依赖 |
+| **Bash / Write / Edit 突然全被拦**，提示钩子脚本找不到 | 旧版全局 hooks 指向已删/挪走的工作区。用 **PowerShell**（它不在 `PreToolUse` 的 matcher 里）执行 `python -X utf8 "$HOME/webnovel-wb/install.py" --hooks-only`，把命令重写为自守卫版本，再新开一个对话 |
 | 想知道钩子到底有没有被触发 | 设 `NOVEL_HOOK_TRACE=1` 后新开一个会话，看 `<工作区>/.workbuddy/webnovel-runtime/logs/hooks.log` 有无 `guard` / `session_start` 记录 |
 
 日志在 `<书项目>/.webnovel/logs/run_last.log`，平时不用看。
 
 **钩子生效有前提**：settings.json 的 hooks 在会话启动时加载，改完配置必须新开对话才生效。护栏只拦"直接改 `.story-system/commits/`、`.webnovel/index.db` 这类受保护文件"的行为，正常写正文、改设定集不受影响。
+
+**钩子不会锁死工具**：命令先检查脚本文件在不在，不在就直接放行。所以就算装过的工作区被删掉，也只会让护栏暂时失效，绝不会像旧版那样把 Bash/Write/Edit 全部拦死。
 
 判定的口径是"受保护路径 + 写入意图"，不是"见到重定向就拦"：`cat .webnovel/projection_log.jsonl 2>&1` 这种纯读排查正常放行，只有重定向目标本身落在受保护文件上才拦。
 
@@ -227,7 +230,7 @@ WorkBuddy 不为"某个插件里的 agent"注册命名空间。技能里改用 `
 
 ## 已知限制
 
-这三条不是移植偷懒，是宿主能力边界。知道它们在，比假装不存在强。
+这四条不是移植偷懒，是宿主能力边界。知道它们在，比假装不存在强。
 
 **1. 子代理没有工具白名单**
 原版每个 agent 在 frontmatter 里写 `tools: Read, Write, Bash`，按白名单授权。WorkBuddy 的 agent 规范明确"工具权限由系统统一分配，不得声明 `tools`"，所以这里只能走 `general-purpose` + 角色文件注入。
@@ -239,6 +242,9 @@ hooks 在会话启动时加载。改完 `settings.json` 必须换一个会话，
 
 **3. 部署是拷贝，不是原生插件挂载**
 WorkBuddy 没有面向第三方的本地插件安装入口，安装器把 runtime 与技能拷到 `<工作区>/.workbuddy`。换工作区、换设备或升级都要重跑 `install.py` —— 它是幂等的，只覆盖本产品自己的目录，别人的技能不动（旧版本会归档到 `skills-archive-*`）。
+
+**4. 全局 hooks 指向项目级 runtime**
+宿主只保证读用户级/全局 `settings.json`，而脚本装在工作区里，两者生命周期不一致。为防「工作区被删 → 钩子脚本找不到 → 宿主按失败即拒绝把 Bash/Write/Edit 全锁死」，钩子命令自带自守卫：先检查脚本在不在，不在就静默放行。后果是护栏暂时失效，但工具绝不会被锁死；在目标工作区重新装一次，护栏即恢复。
 
 另外，护栏靠字符串特征判断写入，绕不过变量拼接（`d=.webnovel; echo x > $d/index.db`）。这是启发式天花板，真正的兜底是 `chapter-commit` 的 schema 校验与 `write-gate` 一致性检查。
 

@@ -94,10 +94,16 @@ Q：换电脑了，书是不是没了？
 A：书就是硬盘上那个文件夹，一直在。把文件夹拷过去，在新电脑上打开它、
    再说一次安装命令就能继续写。
 
+Q：Bash / Write / Edit 突然全被拦，提示钩子脚本找不到？
+A：这是旧版全局 hooks 指向了已删掉/挪走的工作区。用 PowerShell（它不会被拦）
+   执行：python -X utf8 "$HOME/webnovel-wb/install.py" --hooks-only
+   它会把 hooks 重写成自守卫版本，脚本找不到时直接放行，工具立刻恢复；
+   然后新开一个对话。装过新版之后不会再有这个问题。
+
 Q：不想用了怎么删？
 A：把书工作区 .workbuddy 文件夹里的 skills/webnovel-*（8 个）、webnovel-runtime
    删掉就行；另外在 WorkBuddy 全局的 settings.json 里，删掉 hooks 中命令含
-   webnovel-runtime/hooks/ 的两条。你的书一个字都不会动。
+   webnovel-runtime/hooks/ 的条目。你的书一个字都不会动。
 
 
 六、它不会做什么
