@@ -236,7 +236,9 @@ def _hook_entry(event: str, matcher: str | None, command: str) -> dict:
     entry: dict = {}
     if matcher is not None:
         entry["matcher"] = matcher
-    entry["hooks"] = [{"type": "command", "command": command, "timeout": 5}]
+    # 5 秒不够：Windows 上冷启动 Python + import 偶尔超过 5s，而 PreToolUse 是
+    # fail-closed，钩子一旦超时宿主就直接把工具拦掉（实测踩到过）。给足余量。
+    entry["hooks"] = [{"type": "command", "command": command, "timeout": 30}]
     return entry
 
 

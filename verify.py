@@ -378,7 +378,16 @@ def c_hooks_installed() -> str:
         matcher = entry.get("matcher")
         if matcher is not None and not all(t in str(matcher) for t in ("startup", "resume")):
             raise CheckFailed(f"SessionStart 的 matcher 语义错误：{matcher}（应为会话来源，不是工具名或通配符）")
-    return "SessionStart + PreToolUse（matcher 语义正确）"
+    # 超时太短同样会 fail-closed：宿主在钩子超时时直接拦掉工具，不等结果。
+    for entries in hooks.values():
+        for entry in entries or []:
+            for h in entry.get("hooks", []) or []:
+                cmd = str(h.get("command", ""))
+                if "webnovel-runtime/hooks/" in cmd.replace("\\", "/"):
+                    timeout = int(h.get("timeout", 0) or 0)
+                    if timeout < 10:
+                        raise CheckFailed(f"hooks timeout={timeout}s 太短；冷启动超时会被宿主当作拒绝，拦掉工具")
+    return "SessionStart + PreToolUse（matcher 语义正确、超时余量足够）"
 
 
 def _run_guard(payload: dict) -> subprocess.CompletedProcess:
