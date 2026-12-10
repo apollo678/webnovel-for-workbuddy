@@ -3,11 +3,15 @@
 """
 webnovel for WorkBuddy · 安装器
 
+默认装到用户级（~/.workbuddy），所有工作区都能用；
+加 --workspace 则装到某个工作区的 .workbuddy/，只在该工作区生效。
+
 做四件事：
-1. 把 runtime/ 装到 ~/.workbuddy/webnovel-runtime
-2. 把 skills/ 逐个装到 ~/.workbuddy/skills/
+1. 把 runtime/ 拷到目标目录的 webnovel-runtime/
+2. 把 skills/ 逐个拷到目标目录的 skills/，并把 env.sh 的绝对路径固化进
+   每份 SKILL.md 副本（让技能自包含，不依赖宿主注入的环境变量）
 3. 生成 env.sh（写入解析好的 Python 解释器与安装路径）
-4. 把两道护栏 hooks 合并进 ~/.workbuddy/settings.json
+4. 把两道护栏 hooks 合并进 settings.json（用户级必写，项目级同时写）
 
 所有覆盖动作都先备份，失败不清空原目录。
 """
@@ -16,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,15 +31,55 @@ HERE = Path(__file__).resolve().parent
 RUNTIME_SRC = HERE / "runtime"
 SKILLS_SRC = HERE / "skills"
 
-WB_HOME = Path(os.environ.get("WORKBUDDY_CONFIG_DIR") or (Path.home() / ".workbuddy"))
+
+def _default_user_home() -> Path:
+    raw = os.environ.get("WORKBUDDY_CONFIG_DIR")
+    if raw:
+        matched = re.match(r"^/([A-Za-z])/(.*)$", raw) if os.name == "nt" else None
+        if matched:
+            return Path(f"{matched.group(1).upper()}:/{matched.group(2)}")
+        return Path(raw)
+    return Path.home() / ".workbuddy"
+
+
+# 模块级保留默认值，main() 里按 --workspace 覆盖（见 configure_target）。
+WB_HOME = _default_user_home()
 RUNTIME_DST = WB_HOME / "webnovel-runtime"
 SKILLS_DST = WB_HOME / "skills"
 SKILLS_ARCHIVE = WB_HOME / f"skills-archive-{time.strftime('%Y%m%d-%H%M%S')}"
 SETTINGS = WB_HOME / "settings.json"
 HOOK_MARKER = "webnovel-runtime/hooks/"
 MARKER = ".wb-product.json"
+# 源码 SKILL.md 里的通用写法；安装副本会把它替换成绝对路径。
+SOURCE_LINE = '. "${WORKBUDDY_CONFIG_DIR:-$HOME/.workbuddy}/webnovel-runtime/env.sh"'
 
 REQUIRED_MODULES = ("pydantic", "filelock", "aiohttp")
+
+
+def _normalize_ws(raw: str) -> Path:
+    """CODEBUDDY_PROJECT_DIR 在 Windows 上是 /f/xxx，转成 F:/xxx 再给 Python 用。"""
+    if os.name == "nt":
+        matched = re.match(r"^/([A-Za-z])/(.*)$", raw)
+        if matched:
+            return Path(f"{matched.group(1).upper()}:/{matched.group(2)}")
+    return Path(raw)
+
+
+def configure_target(workspace: str | None) -> str:
+    """按 --workspace 重设全局目标路径，返回安装模式说明。"""
+    global WB_HOME, RUNTIME_DST, SKILLS_DST, SKILLS_ARCHIVE, SETTINGS
+    if workspace is None:
+        WB_HOME = _default_user_home()
+        label = "用户级（所有工作区可用）"
+    else:
+        ws = Path.cwd() if workspace in (".", "") else _normalize_ws(workspace)
+        WB_HOME = (ws / ".workbuddy").resolve()
+        label = f"项目级（仅 {ws} 生效）"
+    RUNTIME_DST = WB_HOME / "webnovel-runtime"
+    SKILLS_DST = WB_HOME / "skills"
+    SKILLS_ARCHIVE = WB_HOME / f"skills-archive-{time.strftime('%Y%m%d-%H%M%S')}"
+    SETTINGS = WB_HOME / "settings.json"
+    return label
 
 
 def log(msg: str) -> None:
@@ -120,9 +165,32 @@ def install_runtime() -> None:
     log(f"  运行时 → {RUNTIME_DST}")
 
 
+def pin_skill_paths(target: Path) -> int:
+    """把安装副本里的 env.sh 定位固化成本次安装的绝对路径。
+
+    源码 SKILL.md 保持通用写法，方便分发；但宿主注入的 WORKBUDDY_CONFIG_DIR
+    恒为用户级目录、不随工作区变，项目级安装若沿用通用写法，技能第一个 bash
+    块就会去用户级找 env.sh 而落空。固化后技能完全自包含，装哪都能跑。
+    """
+    skill_md = target / "SKILL.md"
+    if not skill_md.is_file():
+        return 0
+    text = skill_md.read_text(encoding="utf-8")
+    pinned = f'. "{RUNTIME_DST.as_posix()}/env.sh"'
+    text = text.replace(SOURCE_LINE, pinned)
+    # 「资源定位」说明里的 ~ 路径也同步成真实位置，免得误导后来读文件的人
+    text = text.replace(
+        f"~/.workbuddy/skills/{target.name}/",
+        f"{SKILLS_DST.as_posix()}/{target.name}/",
+    ).replace("~/.workbuddy/webnovel-runtime", RUNTIME_DST.as_posix())
+    skill_md.write_text(text, encoding="utf-8")
+    return text.count(pinned)
+
+
 def install_skills() -> list[str]:
     SKILLS_DST.mkdir(parents=True, exist_ok=True)
     installed: list[str] = []
+    pinned_total = 0
     for skill_dir in sorted(SKILLS_SRC.iterdir()):
         if not skill_dir.is_dir():
             continue
@@ -132,9 +200,11 @@ def install_skills() -> list[str]:
             if backup:
                 log(f"  旧技能已归档：{backup.name}")
         shutil.copytree(skill_dir, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        pinned_total += pin_skill_paths(target)
         write_marker(target)
         installed.append(skill_dir.name)
     log(f"  技能 → {SKILLS_DST}（{len(installed)} 个）")
+    log(f"  env.sh 路径已固化：{pinned_total} 处（不依赖 WORKBUDDY_CONFIG_DIR）")
     return installed
 
 
@@ -165,26 +235,26 @@ def _hook_entry(event: str, matcher: str | None, command: str) -> dict:
     return entry
 
 
-def install_hooks(py: Path) -> None:
+def _install_hooks_into(py: Path, settings: Path) -> None:
     # 干净机器上可能还没有 settings.json：直接建一个，避免"安装跳过、自检却报 FAIL"。
-    if not SETTINGS.exists():
-        SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-        SETTINGS.write_text("{}\n", encoding="utf-8")
-        log("  未找到 settings.json，已新建")
-    raw = SETTINGS.read_text(encoding="utf-8")
+    if not settings.exists():
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text("{}\n", encoding="utf-8")
+        log(f"  未找到 settings.json，已新建于 {settings.parent}")
+    raw = settings.read_text(encoding="utf-8")
     try:
         data = json.loads(raw) if raw.strip() else {}
     except json.JSONDecodeError as exc:
         # 不能静默跳过：跳过会让 verify 判 FAIL，用户看到"装完了却自检不过"。
         # 把坏文件留证，再从一个空配置继续，保证两侧口径一致。
-        broken = SETTINGS.with_name(f"settings.json.broken-{time.strftime('%Y%m%d-%H%M%S')}")
-        shutil.copy2(SETTINGS, broken)
+        broken = settings.with_name(f"settings.json.broken-{time.strftime('%Y%m%d-%H%M%S')}")
+        shutil.copy2(settings, broken)
         log(f"  settings.json 非法（{exc}）；原文件已留证为 {broken.name}，将重建配置")
         data = {}
 
     hooks = data.setdefault("hooks", {})
     if not isinstance(hooks, dict):
-        log("  settings.json 的 hooks 字段格式异常，跳过")
+        log(f"  {settings} 的 hooks 字段格式异常，跳过")
         return
 
     # 清掉本产品以前写入的条目，保证可重复安装
@@ -214,11 +284,22 @@ def install_hooks(py: Path) -> None:
     keep_backup = raw.strip() not in ("", "{}")
     backup = None
     if keep_backup:
-        backup = SETTINGS.with_name(f"settings.json.backup-{time.strftime('%Y%m%d-%H%M%S')}")
-        shutil.copy2(SETTINGS, backup)
-    SETTINGS.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        backup = settings.with_name(f"settings.json.backup-{time.strftime('%Y%m%d-%H%M%S')}")
+        shutil.copy2(settings, backup)
+    settings.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     suffix = f"（原文件备份：{backup.name}）" if backup else "（新建文件，无需备份）"
-    log(f"  hooks 已写入 {SETTINGS}{suffix}")
+    log(f"  hooks 已写入 {settings}{suffix}")
+
+
+def install_hooks(py: Path) -> None:
+    # 宿主一定读用户级 settings.json；项目级 settings.json 是否被读取未证实，
+    # 所以两处都写，护栏才不会因为"装到工作区"而悄悄失效。
+    targets = [SETTINGS]
+    for candidate in (_default_user_home() / "settings.json", Path.home() / ".workbuddy" / "settings.json"):
+        if candidate not in targets:
+            targets.append(candidate)
+    for target in targets:
+        _install_hooks_into(py, target)
 
 
 def invalidate_skill_cache() -> None:
@@ -227,17 +308,23 @@ def invalidate_skill_cache() -> None:
 
     宿主会按 checksum 判断技能目录有没有变；但缓存文件不一定在下次开对话时重建，
     所以这里把它改名（不是删除，留个备份），强制下一次扫描重来。
-    目标是让用户"新开一个对话"就够了，不必退出整个应用。
+    项目级安装时缓存仍在用户级，两处都要失效。
     """
-    cache = WB_HOME / ".skill-list-cache.json"
-    if not cache.is_file():
-        return
-    stale = cache.with_name(f".skill-list-cache.json.stale-{time.strftime('%Y%m%d-%H%M%S')}")
-    try:
-        os.rename(cache, stale)
-        log("  技能清单缓存已失效（下次开对话会重建）")
-    except OSError as exc:
-        log(f"  技能清单缓存未能重命名（{exc}），必要时手动重启 WorkBuddy")
+    homes = {WB_HOME, _default_user_home(), Path.home() / ".workbuddy"}
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    done = 0
+    for home in homes:
+        cache = home / ".skill-list-cache.json"
+        if not cache.is_file():
+            continue
+        stale = cache.with_name(f".skill-list-cache.json.stale-{stamp}-{done}")
+        try:
+            os.rename(cache, stale)
+            done += 1
+        except OSError as exc:
+            log(f"  技能清单缓存未能重命名（{cache}：{exc}），必要时手动重启 WorkBuddy")
+    if done:
+        log(f"  技能清单缓存已失效 {done} 处（下次开对话会重建）")
 
 
 def prune_history(keep_settings: int = 3) -> None:
@@ -290,10 +377,19 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-hooks", action="store_true", help="不修改 settings.json")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--prune", action="store_true", help="把历史备份归并到一个目录，保持 ~/.workbuddy 干净")
+    ap.add_argument(
+        "--workspace", nargs="?", const=".", metavar="DIR",
+        help="装到指定工作区的 .workbuddy/，只在该工作区生效；省略 DIR 用当前目录。不传则装用户级",
+    )
+    ap.add_argument("--user", action="store_true", help="显式装到用户级（默认行为，与不传 --workspace 等价）")
+    ap.add_argument("--prune", action="store_true", help="把安装目录里的历史备份归并到一个目录")
     args = ap.parse_args()
 
+    workspace = None if args.user else args.workspace
+    label = configure_target(workspace)
+
     log("webnovel for WorkBuddy · 安装")
+    log(f"  安装模式：{label}")
     log(f"  安装根目录：{WB_HOME}")
     py = resolve_python()
     log(f"  Python：{py}")
@@ -312,13 +408,15 @@ def main() -> int:
     env = write_env(py)
     if not args.no_hooks:
         install_hooks(py)
-    if not args.dry_run:
-        invalidate_skill_cache()
+    invalidate_skill_cache()
 
     ok = smoke_test(env, py)
     log("")
     log("完成。" if ok else "安装完成，但冒烟测试未通过，请检查上面的报错。")
-    log("下一步：新开一个对话；若 /朕要创建新书 等中文命令没出现，再重启 WorkBuddy。")
+    if workspace is None:
+        log("下一步：新开一个对话；若 /朕要创建新书 等中文命令没出现，再重启 WorkBuddy。")
+    else:
+        log("下一步：在这个工作区新开一个对话；中文命令只在本工作区可见，换工作区需重新用 --workspace 安装。")
     log("然后在书籍目录里输入 /朕要创建新书 建书，或 /写正文 45 续写。")
     return 0 if ok else 1
 

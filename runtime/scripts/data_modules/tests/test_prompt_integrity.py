@@ -890,3 +890,25 @@ def test_reviewer_has_no_react_meta_narrative():
     text = _read_text(AGENTS_DIR / "reviewer.md")
     assert "ReAct" not in text, "reviewer 不应出现 ReAct 字样"
     assert "思维链" not in text, "reviewer 不应保留思维链元叙述"
+
+
+def test_distributed_skills_keep_generic_env_sh_line():
+    """分发源码必须保留通用 env.sh 定位；绝对路径只允许出现在安装副本。
+
+    宿主注入的 WORKBUDDY_CONFIG_DIR 恒为用户级、不随工作区变，install.py
+    会在安装副本里把这一行固化成绝对路径以支持项目级安装。若源码也被写死成
+    某台机器的路径，这份代码分发到别人电脑上就会全断。
+    """
+    generic = '. "${WORKBUDDY_CONFIG_DIR:-$HOME/.workbuddy}/webnovel-runtime/env.sh"'
+    source_dir = PLUGIN_ROOT.parent / "skills"  # 固定读仓库源码，不受 NOVEL_SKILLS 影响
+    for skill in (
+        "webnovel-init", "webnovel-plan", "webnovel-write", "webnovel-review",
+        "webnovel-query", "webnovel-learn", "webnovel-dashboard", "webnovel-doctor",
+    ):
+        path = source_dir / skill / "SKILL.md"
+        assert path.is_file(), f"缺源码技能：{path}"
+        text = path.read_text(encoding="utf-8")
+        assert text.count(generic) >= 1, f"{skill}: 源码通用 env.sh 定位被改动，分发会失效"
+        assert not re.search(r'\. "[A-Za-z]:[\\/]', text), (
+            f"{skill}: 源码里出现固化的绝对路径，它只能出现在安装副本"
+        )

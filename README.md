@@ -14,6 +14,14 @@
 git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HOME/webnovel-wb" && python -X utf8 "$HOME/webnovel-wb/install.py"
 ```
 
+**只想装到当前工作区**（技能、运行时、护栏都放在这个工作区的 `.workbuddy/`，不碰用户级，各工作区互不干扰）：
+
+```
+git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HOME/webnovel-wb" && python -X utf8 "$HOME/webnovel-wb/install.py" --workspace "$CODEBUDDY_PROJECT_DIR"
+```
+
+装到工作区后，中文命令**只在这个工作区可见**；换一个工作区要用同一条命令再装一次。两种方式可以并存，但 hooks 写在共享的用户级 `settings.json` 里，会指向最后一次安装的那套运行时。
+
 仓库地址：https://github.com/apollo678/webnovel-for-workbuddy
 
 海外访问慢时可换 Gitee 镜像（把域名换掉即可）。
@@ -67,17 +75,25 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 
 ```bash
 python -X utf8 install.py
-python -X utf8 verify.py       # 装完自检：13 项应全部 PASS（无 Git Bash 时其中 3 项转 SKIP）
+python -X utf8 verify.py       # 装完自检：14 项应全部 PASS（无 Git Bash 时其中 3 项转 SKIP）
+
+# 若装到了工作区，自检也要指向同一位置：
+WORKBUDDY_CONFIG_DIR="$CODEBUDDY_PROJECT_DIR/.workbuddy" python -X utf8 verify.py
 ```
 
 install.py 会做四件事，覆盖前都先备份：
 
-1. `runtime/` → `~/.workbuddy/webnovel-runtime`
-2. `skills/*` → `~/.workbuddy/skills/`
-3. 生成 `~/.workbuddy/webnovel-runtime/env.sh`（写入解析到的 Python 解释器）
-4. 把两道护栏钩子合并进 `~/.workbuddy/settings.json`
+1. `runtime/` → 目标目录的 `webnovel-runtime/`
+2. `skills/*` → 目标目录的 `skills/`，**并把 env.sh 的绝对路径写进每份 SKILL.md 副本**
+3. 生成 `env.sh`（写入解析到的 Python 解释器与本次安装路径）
+4. 把两道护栏钩子合并进 `settings.json`（用户级必写，项目级同时写）
 
-参数：`--no-hooks` 不动全局配置，`--dry-run` 只解析环境不写盘。
+目标目录默认是 `~/.workbuddy`；加 `--workspace <工作区>` 则改为 `<工作区>/.workbuddy`。
+固化 env.sh 路径是必要的：宿主注入的 `WORKBUDDY_CONFIG_DIR` 恒为用户级、不随工作区变，
+若技能沿用源码里的通用写法，项目级安装后第一个 bash 块就会去用户级找 env.sh 而落空。
+
+参数：`--workspace [DIR]` 装到工作区（省略 DIR 用当前目录）、`--user` 显式装用户级、
+`--no-hooks` 不动配置、`--dry-run` 只解析环境不写盘、`--prune` 归并历史备份。
 
 ### 自检做什么
 
@@ -168,8 +184,8 @@ WorkBuddy 不为"某个插件里的 agent"注册命名空间。技能里改用 `
 **为什么 references 走项目内优先、运行时兜底**
 题材画像这类文件，项目里可以放一份覆盖版；没有就用运行时内置的，不再出现"这条路径永远读不到"的哑巴分支。
 
-**为什么技能里 source 的是 `${WORKBUDDY_CONFIG_DIR:-$HOME/.workbuddy}`**
-安装位置不是常量。写死 `$HOME/.workbuddy` 在新机器、改过配置目录、或者把产品装到别处时会直接指空，技能的第一个 bash 块就断。`env.sh` 里记录的也是安装时的真实路径，不是默认值。
+**为什么源码里 source 的是 `${WORKBUDDY_CONFIG_DIR:-$HOME/.workbuddy}`，安装副本里却是绝对路径**
+源码保持通用写法方便分发；但宿主注入的 `WORKBUDDY_CONFIG_DIR` **恒为用户级目录、不随工作区变**（真正随工作区变的是 `CODEBUDDY_PROJECT_DIR`），直接用通用写法会让项目级安装的技能第一个 bash 块去用户级找 `env.sh` 而落空。所以 `install.py` 在拷贝技能时，把每个 `SKILL.md` 副本里的这一行替换成本次安装的 `env.sh` 绝对路径（8 个技能共 49 处），技能因此完全自包含，装到用户级或任意工作区都能跑。`verify.py` 有专门一项「技能 env.sh 定位固化」守这件事。
 
 ---
 
@@ -179,8 +195,8 @@ WorkBuddy 不为"某个插件里的 agent"注册命名空间。技能里改用 `
 
 | 变量 | 作用 | 谁设置 |
 |---|---|---|
-| `WORKBUDDY_CONFIG_DIR` | 宿主配置目录，默认 `~/.workbuddy` | WorkBuddy 注入 |
-| `CODEBUDDY_PROJECT_DIR` | 当前工作区（POSIX 形态，env.sh 会转成 `C:/...`） | WorkBuddy 注入 |
+| `WORKBUDDY_CONFIG_DIR` | 宿主配置目录，**恒为用户级 `~/.workbuddy`，不随工作区变**；`verify.py` 用它定位被测安装 | WorkBuddy 注入 |
+| `CODEBUDDY_PROJECT_DIR` | 当前工作区（POSIX 形态，env.sh 会转成 `C:/...`）；`install.py --workspace` 可直接接它 | WorkBuddy 注入 |
 | `NOVEL_PROJECT_ROOT` | 显式指定书项目，优先于工作区 | 你 |
 | `NOVEL_ROOT` / `NOVEL_SKILLS` | 覆盖运行时/技能安装位置 | 你（一般不用） |
 | `NOVEL_PY` | 指定解释器 | 你（装依赖的环境不是自动选中的那个时） |
@@ -225,7 +241,7 @@ WorkBuddy 不为"某个插件里的 agent"注册命名空间。技能里改用 `
 hooks 在会话启动时加载。改完 `settings.json` 必须换一个会话，否则仍是旧配置。`PreToolUse` 已在真实会话验证会被宿主消费、`deny` 与原因都能回传。
 
 **3. 部署是拷贝，不是原生插件挂载**
-WorkBuddy 没有面向第三方的本地插件安装入口，安装器把 runtime 与技能拷到 `~/.workbuddy`。换设备或升级要重跑 `install.py` —— 它是幂等的，只覆盖本产品自己的目录，别人的技能不动（旧版本会归档到 `skills-archive-*`）。
+WorkBuddy 没有面向第三方的本地插件安装入口，安装器把 runtime 与技能拷到 `~/.workbuddy`（默认）或 `<工作区>/.workbuddy`（`--workspace`）。换设备或升级要重跑 `install.py` —— 它是幂等的，只覆盖本产品自己的目录，别人的技能不动（旧版本会归档到 `skills-archive-*`）。
 
 另外，护栏靠字符串特征判断写入，绕不过变量拼接（`d=.webnovel; echo x > $d/index.db`）。这是启发式天花板，真正的兜底是 `chapter-commit` 的 schema 校验与 `write-gate` 一致性检查。
 

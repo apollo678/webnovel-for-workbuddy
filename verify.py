@@ -22,7 +22,18 @@ import sys
 import tempfile
 from pathlib import Path
 
-WB_HOME = Path(os.environ.get("WORKBUDDY_CONFIG_DIR") or (Path.home() / ".workbuddy"))
+def _config_home() -> Path:
+    raw = os.environ.get("WORKBUDDY_CONFIG_DIR")
+    if raw:
+        # 工作区注入的可能是 /f/xxx/.workbuddy（POSIX 形态），Windows Python 打不开
+        matched = re.match(r"^/([A-Za-z])/(.*)$", raw) if os.name == "nt" else None
+        if matched:
+            return Path(f"{matched.group(1).upper()}:/{matched.group(2)}")
+        return Path(raw)
+    return Path.home() / ".workbuddy"
+
+
+WB_HOME = _config_home()
 RUNTIME = WB_HOME / "webnovel-runtime"
 SKILLS = WB_HOME / "skills"
 ENV_SH = RUNTIME / "env.sh"
@@ -578,8 +589,38 @@ def c_resume_and_report() -> str:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def c_skill_env_pinned() -> str:
+    """已安装技能必须把 env.sh 定位固化成本次安装的绝对路径。
+
+    宿主注入的 WORKBUDDY_CONFIG_DIR 恒为用户级目录、不随工作区变；项目级
+    安装若沿用源码里的通用写法，技能第一个 bash 块就会去用户级找 env.sh
+    而落空。安装器会在副本里写死路径，这里守住它。
+    """
+    generic = '. "${WORKBUDDY_CONFIG_DIR:-$HOME/.workbuddy}/webnovel-runtime/env.sh"'
+    pinned = f'. "{RUNTIME.as_posix()}/env.sh"'
+    if not ENV_SH.is_file():
+        raise CheckFailed(f"env.sh 不存在：{ENV_SH}")
+    bad: list[str] = []
+    total = 0
+    for skill in PRODUCT_SKILLS:
+        path = SKILLS / skill / "SKILL.md"
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if generic in text:
+            bad.append(f"{skill}: 仍是通用写法（项目级会找不到 env.sh）")
+        count = text.count(pinned)
+        if count == 0:
+            bad.append(f"{skill}: 未固化 env.sh 路径")
+        total += count
+    if bad:
+        raise CheckFailed("；".join(bad[:4]))
+    return f"{total} 处已固化到 {RUNTIME.as_posix()}"
+
+
 CHECKS = [
     ("env.sh 可被 bash 正确加载", c_env_sh),
+    ("技能 env.sh 定位固化", c_skill_env_pinned),
     ("命令块语法（全量）", c_skill_blocks_syntax),
     ("命令块实跑（只读块）", c_skill_blocks_run),
     ("Python 依赖", c_deps),

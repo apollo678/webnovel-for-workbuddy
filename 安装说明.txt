@@ -28,6 +28,15 @@ git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HO
 （技能清单在开新对话时会重新扫描，不需要退出整个 WorkBuddy。
 万一新对话里 /朕要创建新书 等中文命令还是没出现，再退出重开一次。）
 
+【可选】只想装到当前工作区，不想动用户级？
+上面双击装的是"用户级"，所有工作区都能用。如果你希望每个工作区各装一份、
+互不干扰，改成在 WorkBuddy 对话里说这一句：
+
+git clone --depth 1 https://github.com/apollo678/webnovel-for-workbuddy.git "$HOME/webnovel-wb" && python -X utf8 "$HOME/webnovel-wb/install.py" --workspace "$CODEBUDDY_PROJECT_DIR"
+
+这样技能、运行时、护栏都放在当前工作区的 .workbuddy 文件夹里，
+中文命令只在这个工作区可见；换一个工作区要重新说一次这句。
+
 
 二、确认装好了
 --------------

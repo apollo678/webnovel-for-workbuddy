@@ -4,15 +4,20 @@
 
 ## 一、安装器到底动了什么
 
-`install.py` 全文 327 行，只 import 标准库（`argparse / json / os / shutil / subprocess / sys / time / pathlib`），**不联网**。
+`install.py` 只 import 标准库（`argparse / json / os / re / shutil / subprocess / sys / time / pathlib`），**不联网**。
 
-它只写三个位置：
+默认只写下面三个位置；加 `--workspace <工作区>` 时，位置整体换成该工作区的 `.workbuddy/`：
 
-| 位置 | 写什么 |
+| 位置（用户级） | 写什么 |
 |---|---|
 | `~/.workbuddy/skills/webnovel-*` | 8 个技能（纯文本 md 与小脚本） |
 | `~/.workbuddy/webnovel-runtime/` | 运行时：Python 脚本、参考库、模板、面板、env.sh |
 | `~/.workbuddy/settings.json` | 合并两条 hook 配置（改前自动备份） |
+
+两点补充说明：
+
+- 无论装到用户级还是工作区，**用户级 `settings.json` 都会被写入 hooks**（宿主只保证读用户级配置），命令里指向本次安装的 runtime 绝对路径；项目级 `settings.json` 也会同时写一份。
+- 安装副本的 `SKILL.md` 会被改写：把源码里通用的 `env.sh` 定位行替换成本次安装的绝对路径（8 个技能共 49 处），仅此一处文本改动。原因是宿主注入的 `WORKBUDDY_CONFIG_DIR` 恒为用户级、不随工作区变，不固化路径项目级技能会找不到运行时。
 
 不读、不上传你的任何书稿、文档、聊天记录。它运行时只处理上面这几个目录和它自己被解压的那份源码。
 
