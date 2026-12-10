@@ -6,20 +6,20 @@
 
 `install.py` 只 import 标准库（`argparse / json / os / re / shutil / subprocess / sys / time / pathlib`），**不联网**。
 
-默认只写下面三个位置；加 `--workspace <工作区>` 时，位置整体换成该工作区的 `.workbuddy/`：
+技能与运行时只装到当前工作区的 `.workbuddy/` 下（`--workspace DIR` 可换别的工作区）：
 
-| 位置（用户级） | 写什么 |
+| 位置 | 写什么 |
 |---|---|
-| `~/.workbuddy/skills/webnovel-*` | 8 个技能（纯文本 md 与小脚本） |
-| `~/.workbuddy/webnovel-runtime/` | 运行时：Python 脚本、参考库、模板、面板、env.sh |
-| `~/.workbuddy/settings.json` | 合并两条 hook 配置（改前自动备份） |
+| `<工作区>/.workbuddy/skills/webnovel-*` | 8 个技能（纯文本 md 与小脚本） |
+| `<工作区>/.workbuddy/webnovel-runtime/` | 运行时：Python 脚本、参考库、模板、面板、env.sh |
+| `<工作区>/.workbuddy/settings.json` | 合并两条 hook 配置（改前自动备份） |
+| `~/.workbuddy/settings.json`（WorkBuddy 全局配置） | 同一组 hooks，**只有两条命令文本**，不含任何技能或运行时文件；命令指向本次安装的 runtime 绝对路径 |
 
-两点补充说明：
+为什么还要写全局那份：宿主只保证读用户级/全局的 `settings.json`，工作区那份是否被读取未证实。只写 hooks 命令文本，是为了让护栏不会因为「装到工作区」而悄悄失效；技能和运行时一概不往用户级放。
 
-- 无论装到用户级还是工作区，**用户级 `settings.json` 都会被写入 hooks**（宿主只保证读用户级配置），命令里指向本次安装的 runtime 绝对路径；项目级 `settings.json` 也会同时写一份。
-- 安装副本的 `SKILL.md` 会被改写：把源码里通用的 `env.sh` 定位行替换成本次安装的绝对路径（8 个技能共 49 处），仅此一处文本改动。原因是宿主注入的 `WORKBUDDY_CONFIG_DIR` 恒为用户级、不随工作区变，不固化路径项目级技能会找不到运行时。
+另外一处是文本改写，不是新增文件：安装副本的 `SKILL.md` 会把源码里通用的 `env.sh` 定位行替换成本次安装的绝对路径（8 个技能共 49 处）。原因是宿主注入的 `WORKBUDDY_CONFIG_DIR` 恒为用户级、不随工作区变，不固化路径技能会找不到运行时。
 
-不读、不上传你的任何书稿、文档、聊天记录。它运行时只处理上面这几个目录和它自己被解压的那份源码。
+不读、不上传你的任何书稿、文档、聊天记录。它运行时只处理上面这几个位置和它自己被解压的那份源码。
 
 ## 二、三条命令，自己验
 
@@ -31,13 +31,13 @@ grep -rnE "urllib|requests|http[s]?://|socket|ftplib|upload|webhook" install.py 
 
 预期：只匹配到注释和文档字符串，没有任何实际请求代码。
 
-**2. 验"只写这三个位置"**
+**2. 验"写入目标就上面这几处"**
 
 ```bash
 grep -nE "write_text|copy2|copytree|mkdir|rename" install.py
 ```
 
-逐行对照 `RUNTIME_DST` / `SKILLS_DST` / `SETTINGS` 三个常量，看写入目标是不是都落在这三处。
+逐行对照 `RUNTIME_DST` / `SKILLS_DST` / `SETTINGS` 三个常量，确认技能、运行时、工作区配置都落在工作区 `.workbuddy/` 下；`_install_hooks_into()` 另外会写 WorkBuddy 全局 `settings.json`（只写 hooks 命令文本），除此之外没有别的写入目标。
 
 **3. 干跑，不落盘**
 
@@ -49,12 +49,14 @@ python install.py --dry-run
 
 ## 三、卸载
 
+在当前工作区里删掉自己那份（把 `<工作区>` 换成你的书文件夹）：
+
 ```bash
-rm -rf ~/.workbuddy/skills/webnovel-{init,plan,write,review,query,learn,dashboard,doctor}
-rm -rf ~/.workbuddy/webnovel-runtime
+rm -rf <工作区>/.workbuddy/skills/webnovel-{init,plan,write,review,query,learn,dashboard,doctor}
+rm -rf <工作区>/.workbuddy/webnovel-runtime
 ```
 
-再打开 `~/.workbuddy/settings.json`，删掉 `hooks` 里命令含 `webnovel-runtime/hooks/` 的条目。
+再打开 WorkBuddy 全局 `~/.workbuddy/settings.json`，删掉 `hooks` 里命令含 `webnovel-runtime/hooks/` 的条目；工作区 `.workbuddy/settings.json` 里的同两条也删掉。
 
 **你的书一个字都不会动**——书在它自己的目录里，跟这些安装目录没有从属关系。
 

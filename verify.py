@@ -22,15 +22,36 @@ import sys
 import tempfile
 from pathlib import Path
 
-def _config_home() -> Path:
-    raw = os.environ.get("WORKBUDDY_CONFIG_DIR")
-    if raw:
-        # 工作区注入的可能是 /f/xxx/.workbuddy（POSIX 形态），Windows Python 打不开
-        matched = re.match(r"^/([A-Za-z])/(.*)$", raw) if os.name == "nt" else None
+def _normalize_path(raw: str) -> Path:
+    """Windows 上把 /f/xxx 形态转成 F:/xxx。"""
+    if os.name == "nt":
+        matched = re.match(r"^/([A-Za-z])/(.*)$", raw)
         if matched:
             return Path(f"{matched.group(1).upper()}:/{matched.group(2)}")
-        return Path(raw)
-    return Path.home() / ".workbuddy"
+    return Path(raw)
+
+
+def _config_home() -> Path:
+    """定位自检目标：默认查 install.py 默认装的那份，也就是当前工作区 .workbuddy/。
+
+    宿主注入的 WORKBUDDY_CONFIG_DIR 恒为用户级 ~/.workbuddy、不随工作区变；
+    若优先用它，项目级安装的自检会错查到用户级目录而误报 FAIL。因此默认只看
+    CODEBUDDY_PROJECT_DIR；要验别处的安装，显式设 WEBNOVEL_VERIFY_HOME。
+    """
+    override = os.environ.get("WEBNOVEL_VERIFY_HOME")
+    if override:
+        return _normalize_path(override)
+    ws = os.environ.get("CODEBUDDY_PROJECT_DIR")
+    home = (_normalize_path(ws) if ws else Path.cwd()) / ".workbuddy"
+    if (home / "webnovel-runtime" / "env.sh").is_file():
+        return home
+    # 兜底：工作区这份没装时，才允许用 WORKBUDDY_CONFIG_DIR 指向的旧安装做自检
+    raw = os.environ.get("WORKBUDDY_CONFIG_DIR")
+    if raw:
+        candidate = _normalize_path(raw)
+        if (candidate / "webnovel-runtime" / "env.sh").is_file():
+            return candidate
+    return home
 
 
 WB_HOME = _config_home()

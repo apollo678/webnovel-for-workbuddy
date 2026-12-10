@@ -3,15 +3,17 @@
 """
 webnovel for WorkBuddy · 安装器
 
-默认装到用户级（~/.workbuddy），所有工作区都能用；
-加 --workspace 则装到某个工作区的 .workbuddy/，只在该工作区生效。
+只装到当前工作区的 .workbuddy/：技能、运行时、护栏都跟着这个工作区走，
+不碰用户级技能目录，各工作区互不干扰。
 
 做四件事：
-1. 把 runtime/ 拷到目标目录的 webnovel-runtime/
-2. 把 skills/ 逐个拷到目标目录的 skills/，并把 env.sh 的绝对路径固化进
+1. 把 runtime/ 拷到工作区 .workbuddy/webnovel-runtime/
+2. 把 skills/ 逐个拷到工作区 .workbuddy/skills/，并把 env.sh 的绝对路径固化进
    每份 SKILL.md 副本（让技能自包含，不依赖宿主注入的环境变量）
 3. 生成 env.sh（写入解析好的 Python 解释器与安装路径）
-4. 把两道护栏 hooks 合并进 settings.json（用户级必写，项目级同时写）
+4. 把两道护栏 hooks 写进 settings.json：工作区写一份，WorkBuddy 全局
+   ~/.workbuddy/settings.json 也写一份（宿主只保证读后者；只写两条命令文本，
+   不往用户级放技能或运行时）
 
 所有覆盖动作都先备份，失败不清空原目录。
 """
@@ -42,7 +44,9 @@ def _default_user_home() -> Path:
     return Path.home() / ".workbuddy"
 
 
-# 模块级保留默认值，main() 里按 --workspace 覆盖（见 configure_target）。
+# 模块级只是占位值，main() 里一律按当前工作区重设（见 configure_target）。
+# _default_user_home() 之后只在两处仍被用到：定位宿主全局 settings.json 与技能清单
+# 缓存——那是宿主机制决定的位置，不是本产品的安装目标。
 WB_HOME = _default_user_home()
 RUNTIME_DST = WB_HOME / "webnovel-runtime"
 SKILLS_DST = WB_HOME / "skills"
@@ -66,15 +70,15 @@ def _normalize_ws(raw: str) -> Path:
 
 
 def configure_target(workspace: str | None) -> str:
-    """按 --workspace 重设全局目标路径，返回安装模式说明。"""
+    """重设全局目标路径：默认当前工作区，可用 --workspace 显式指定。"""
     global WB_HOME, RUNTIME_DST, SKILLS_DST, SKILLS_ARCHIVE, SETTINGS
     if workspace is None:
-        WB_HOME = _default_user_home()
-        label = "用户级（所有工作区可用）"
+        raw = os.environ.get("CODEBUDDY_PROJECT_DIR")
+        ws = _normalize_ws(raw) if raw else Path.cwd()
     else:
         ws = Path.cwd() if workspace in (".", "") else _normalize_ws(workspace)
-        WB_HOME = (ws / ".workbuddy").resolve()
-        label = f"项目级（仅 {ws} 生效）"
+    WB_HOME = (ws / ".workbuddy").resolve()
+    label = f"项目级（仅 {ws} 生效）"
     RUNTIME_DST = WB_HOME / "webnovel-runtime"
     SKILLS_DST = WB_HOME / "skills"
     SKILLS_ARCHIVE = WB_HOME / f"skills-archive-{time.strftime('%Y%m%d-%H%M%S')}"
@@ -378,15 +382,13 @@ def main() -> int:
     ap.add_argument("--no-hooks", action="store_true", help="不修改 settings.json")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument(
-        "--workspace", nargs="?", const=".", metavar="DIR",
-        help="装到指定工作区的 .workbuddy/，只在该工作区生效；省略 DIR 用当前目录。不传则装用户级",
+        "--workspace", metavar="DIR",
+        help="显式指定工作区目录（默认取 CODEBUDDY_PROJECT_DIR 或当前目录）",
     )
-    ap.add_argument("--user", action="store_true", help="显式装到用户级（默认行为，与不传 --workspace 等价）")
     ap.add_argument("--prune", action="store_true", help="把安装目录里的历史备份归并到一个目录")
     args = ap.parse_args()
 
-    workspace = None if args.user else args.workspace
-    label = configure_target(workspace)
+    label = configure_target(args.workspace)
 
     log("webnovel for WorkBuddy · 安装")
     log(f"  安装模式：{label}")
@@ -413,10 +415,8 @@ def main() -> int:
     ok = smoke_test(env, py)
     log("")
     log("完成。" if ok else "安装完成，但冒烟测试未通过，请检查上面的报错。")
-    if workspace is None:
-        log("下一步：新开一个对话；若 /朕要创建新书 等中文命令没出现，再重启 WorkBuddy。")
-    else:
-        log("下一步：在这个工作区新开一个对话；中文命令只在本工作区可见，换工作区需重新用 --workspace 安装。")
+    log("下一步：在这个工作区新开一个对话；中文命令只在本工作区可见，换工作区需重新装一次。")
+    log(f'想做完整 14 项自检：python -X utf8 "{(HERE / "verify.py").as_posix()}"')
     log("然后在书籍目录里输入 /朕要创建新书 建书，或 /写正文 45 续写。")
     return 0 if ok else 1
 
