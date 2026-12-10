@@ -127,7 +127,9 @@ def test_rejected_commit_returns_not_applied():
     assert result["applied"] is False
 
 
-def test_store_zero_for_required_chunks_is_error(monkeypatch, tmp_path):
+def test_store_zero_degrades_to_skipped(monkeypatch, tmp_path):
+    """store 返回 0 时降级为 skipped，不能判成投影失败拖住主链。"""
+    monkeypatch.setenv("EMBED_API_KEY", "test-key")
     writer = VectorProjectionWriter(tmp_path)
     monkeypatch.setattr(writer, "_store_chunks", lambda chunks: 0)
 
@@ -141,7 +143,7 @@ def test_store_zero_for_required_chunks_is_error(monkeypatch, tmp_path):
     )
 
     assert result["applied"] is False
-    assert result["reason"] == "error:store_failed"
+    assert result["reason"] == "unavailable"
 
 
 def test_collect_chunks_includes_summary_and_scenes():

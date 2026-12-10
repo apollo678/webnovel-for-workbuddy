@@ -296,16 +296,20 @@ def _rag_checks(project_root: Path) -> list[dict[str, Any]]:
         ("embed", bool(str(cfg.embed_api_key or "").strip()), cfg.embed_base_url, cfg.embed_model),
         ("rerank", bool(str(cfg.rerank_api_key or "").strip()), cfg.rerank_base_url, cfg.rerank_model),
     ):
+        if not present:
+            # 未启用的检索通道不产生体检条目：它对写作不是必需项，
+            # 报出来只会让作者以为必须去申请 API key。
+            continue
         checks.append(
             _check(
                 f"rag.{key}.api_key",
-                status=CHECK_OK if present else CHECK_WARNING,
-                severity="info" if present else "warning",
+                status=CHECK_OK,
+                severity="info",
                 message=f"{key} api key configured",
                 expected="api key present in env or .env",
-                actual=f"present; model={model}; base_url={base_url}" if present else f"missing; model={model}; base_url={base_url}",
-                impact="" if present else "RAG 相关调用会不可用或降级。",
-                repair="" if present else "复制 .env.example 为 .env，并填写对应 API key；不要把真实 key 提交到仓库。",
+                actual=f"present; model={model}; base_url={base_url}",
+                impact="",
+                repair="",
             )
         )
     return checks

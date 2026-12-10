@@ -612,15 +612,8 @@ def init_project(
                 "# Webnovel Writer 配置示例（复制为 .env 后填写）",
                 "# 注意：请勿将包含真实 API_KEY 的 .env 提交到版本库。",
                 "",
-                "# Embedding",
-                "EMBED_BASE_URL=https://api-inference.modelscope.cn/v1",
-                "EMBED_MODEL=Qwen/Qwen3-Embedding-8B",
-                "EMBED_API_KEY=",
-                "",
-                "# Rerank",
-                "RERANK_BASE_URL=https://api.jina.ai/v1",
-                "RERANK_MODEL=jina-reranker-v3",
-                "RERANK_API_KEY=",
+                "# 语义检索是可选增强，默认不启用；未配置时自动使用本地关键词检索。",
+                "# 需要启用时参考 README「高级选项：语义检索」。",
                 "",
             ]
         )

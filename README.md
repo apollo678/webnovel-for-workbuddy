@@ -204,6 +204,45 @@ WorkBuddy 不为"某个插件里的 agent"注册命名空间。技能里改用 `
 
 ---
 
+## 高级选项：语义检索（默认不启用）
+
+可选的增强项。**不配置完全不影响写作，也不会报错或提示。**
+
+默认的写前召回走本地关键词检索（BM25）+ 摘要与实体索引，全部在本机完成，零外部依赖。
+语义检索额外做一件事：把章节切块转成向量，让「装零件的铁盒子」也能匹配到原文写的「铅制工具箱」。
+
+### 启用
+
+在书项目根的 `.env` 里填三项：
+
+```text
+EMBED_BASE_URL=https://api-inference.modelscope.cn/v1
+EMBED_MODEL=Qwen/Qwen3-Embedding-8B
+EMBED_API_KEY=<你的 key>
+```
+
+`EMBED_BASE_URL` 只要兼容 OpenAI 的 `/v1/embeddings` 即可，可以指向自建服务
+（例如 Ollama 的 OpenAI 兼容端点），不必依赖云端。
+
+### 行为约定
+
+| 状态 | 投影写入 | 写前召回 | 是否阻塞写作 |
+|---|---|---|---|
+| 未配置 | `skipped` | BM25 关键词 | 否 |
+| 配置了但请求失败 | `skipped`（日志留警告） | BM25 关键词 | 否 |
+| 配置了且成功 | `done` | 向量 + BM25 | — |
+
+失败一律降级、不写入 `failed`，因此不会让 postcommit 闸门不过、也不会把项目阶段推进到
+`projection_failed`。排查看 `.webnovel/logs/` 里的 `vector_projection_unavailable` 记录。
+
+### 补跑历史章节
+
+```bash
+python -X utf8 .workbuddy/webnovel-runtime/scripts/webnovel.py projections retry --chapter N --format json
+```
+
+---
+
 ## 排障
 
 | 现象 | 处理 |

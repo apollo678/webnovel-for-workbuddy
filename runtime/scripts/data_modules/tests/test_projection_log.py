@@ -110,9 +110,10 @@ def test_chapter_commit_service_writes_projection_log(tmp_path):
     assert runs[0]["projection_status"]["state"] == "done"
 
 
-def test_chapter_commit_service_marks_vector_store_zero_as_failed(monkeypatch, tmp_path):
+def test_chapter_commit_service_degrades_vector_store_zero_as_skipped(monkeypatch, tmp_path):
     (tmp_path / ".webnovel").mkdir(parents=True, exist_ok=True)
     (tmp_path / ".webnovel" / "state.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("EMBED_API_KEY", "test-key")
     monkeypatch.setattr(
         "data_modules.vector_projection_writer.VectorProjectionWriter._store_chunks",
         lambda self, chunks: 0,
@@ -146,8 +147,8 @@ def test_chapter_commit_service_marks_vector_store_zero_as_failed(monkeypatch, t
 
     projected = service.apply_projections(payload)
 
-    assert projected["projection_status"]["vector"] == "failed:store_failed"
+    assert projected["projection_status"]["vector"] == "skipped"
     latest = latest_projection_run(tmp_path, chapter=8)
     assert latest is not None
-    assert projection_run_failed(latest) is True
-    assert latest["writers"]["vector"]["status"] == "failed:store_failed"
+    assert projection_run_failed(latest) is False
+    assert latest["writers"]["vector"]["status"] == "skipped"

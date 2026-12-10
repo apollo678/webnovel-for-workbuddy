@@ -380,7 +380,7 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 - `.webnovel/tmp/disambiguation_result.json`。
 - `.webnovel/tmp/extraction_result.json`。
 - `.story-system/commits/chapter_{NNN}.commit.json`。
-- state / index / summary / memory / vector 更新状态。
+- 故事资料更新状态（state / index / summary / memory）。
 - 备份状态。
 - 是否可以继续写下一章。
 

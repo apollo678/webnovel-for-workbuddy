@@ -23,23 +23,42 @@ class VectorProjectionWriter:
         if commit_payload["meta"]["status"] != "accepted":
             return {"applied": False, "writer": "vector", "reason": "commit_rejected"}
 
+        # 语义检索是可选增强：未配置 embedding 凭证时静默跳过，不判定为失败。
+        # 主链 state/index/summary/memory 全在本地，写作不依赖这一项。
+        if not self._embed_enabled():
+            return {"applied": False, "writer": "vector", "reason": "not_configured"}
+
         chunks = self._collect_chunks(commit_payload)
         if not chunks:
             return {"applied": False, "writer": "vector", "reason": "no_chunks"}
 
+        # 失败一律降级为 skipped，不用 error: 前缀——否则会被判成投影失败，
+        # 进而让 postcommit gate 不过、下一章写前闸门拦死。可选增强不该拖住主链。
+        # 具体原因写日志和 projection_log，需要排查的人看得到。
         try:
             stored = self._store_chunks(chunks)
             if stored <= 0:
+                logger.warning("vector_projection_unavailable: stored=%s", stored)
                 return {
                     "applied": False,
                     "writer": "vector",
                     "stored": stored,
-                    "reason": "error:store_failed",
+                    "reason": "unavailable",
                 }
             return {"applied": True, "writer": "vector", "stored": stored}
         except Exception as exc:
-            logger.warning("vector_projection_failed: %s", exc)
-            return {"applied": False, "writer": "vector", "reason": f"error:{exc}"}
+            logger.warning("vector_projection_unavailable: %s", exc)
+            return {"applied": False, "writer": "vector", "reason": "unavailable"}
+
+    def _embed_enabled(self) -> bool:
+        """是否配置了 embedding 凭证。没配就当这个增强项不存在。"""
+        try:
+            from .config import DataModulesConfig
+
+            cfg = DataModulesConfig.from_project_root(self.project_root)
+            return bool(str(cfg.embed_api_key or "").strip())
+        except Exception:
+            return False
 
     def _collect_chunks(self, commit_payload: dict) -> List[Dict[str, Any]]:
         chunks: List[Dict[str, Any]] = []

@@ -107,9 +107,9 @@
       },
       "severity": "auto_handled",
       "title": "检索临时降级",
-      "reason": "向量检索不可用或响应失败，系统改用较简单的读取方式。",
+      "reason": "语义检索未启用或响应失败，系统改用本地关键词检索。",
       "impact": "当前流程可以继续，但召回资料可能不如平时完整。",
-      "next_action": "本次无需处理；如果经常出现，检查 RAG API key 和网络配置。",
+      "next_action": "本次无需处理，写作可以继续。",
       "command": "/体检当前项目",
       "auto_handle": true
     }

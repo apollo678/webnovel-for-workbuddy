@@ -365,11 +365,13 @@ def test_write_skill_final_report_covers_commit_projection_and_backup():
         ".webnovel/tmp/disambiguation_result.json",
         ".webnovel/tmp/extraction_result.json",
         ".story-system/commits/chapter_{NNN}.commit.json",
-        "state / index / summary / memory / vector 更新状态",
+        "故事资料更新状态（state / index / summary / memory）",
         "备份状态",
         "是否可以继续写下一章",
     ):
         assert required in text
+    # 语义检索是可选项，不该出现在作者可见的汇报项里
+    assert "memory / vector" not in text
     assert "chapter-commit rejected" in text
     assert "最终状态不得写“已完成”" in text
     # 模式名：中文为主，旧英文别名作为兼容写法仍需在 SKILL.md 中保留说明
