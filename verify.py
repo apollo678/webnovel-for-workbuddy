@@ -343,6 +343,50 @@ def c_no_legacy() -> str:
     return "无 Claude Code 专属写法"
 
 
+# 面向用户输出的命令面：这几处字符串会直接渲染到报告、报错提示或技能建议里。
+# 只扫这一圈，是有意为之——references 里的「在 /webnovel-init 阶段」是给模型读的
+# 流程编号，不是给人敲的命令，扫进来只会误报。
+LEGACY_CMD_SCOPE = (
+    "webnovel-runtime/scripts/data_modules/user_report.py",
+    "webnovel-runtime/scripts/data_modules/project_status.py",
+    "webnovel-runtime/scripts/data_modules/doctor.py",
+    "webnovel-runtime/scripts/data_modules/error_catalog.py",
+    "webnovel-runtime/scripts/init_project.py",
+    "webnovel-runtime/scripts/backup_manager.py",
+    "webnovel-runtime/references/author_error_catalog.json",
+    "skills/webnovel-init/SKILL.md",
+    "skills/webnovel-plan/SKILL.md",
+    "skills/webnovel-write/SKILL.md",
+    "skills/webnovel-review/SKILL.md",
+    "skills/webnovel-query/SKILL.md",
+    "skills/webnovel-learn/SKILL.md",
+    "skills/webnovel-doctor/SKILL.md",
+    "skills/webnovel-dashboard/SKILL.md",
+)
+
+
+def c_no_legacy_commands() -> str:
+    """用户看到的命令必须是中文显示名；残留 /webnovel-xxx 会让人照着敲死命令。
+
+    ${NOVEL_SKILLS}/webnovel-xxx 是安装路径，合法，用负向断言排除。
+    """
+    names = "plan|write|doctor|init|query|review|learn|dashboard"
+    pat = re.compile(rf"(?<!\$\{{NOVEL_SKILLS\}})/webnovel-({names})(?![\w/-])")
+    bad: list[str] = []
+    scanned = 0
+    for rel in LEGACY_CMD_SCOPE:
+        path = WB_HOME / rel
+        if not path.is_file():
+            continue
+        scanned += 1
+        for idx, line in enumerate(path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            for m in pat.finditer(line):
+                bad.append(f"{path.name}:{idx} {m.group(0)}")
+    if bad:
+        raise CheckFailed(f"残留旧命令名 {len(bad)} 处：" + "；".join(bad[:5]))
+    return f"{scanned} 个输出面文件均为中文命令"
+
+
 # ------------------------------------------------------------------ L2 协议层
 def c_agent_calls() -> str:
     hits = 0
@@ -717,6 +761,7 @@ CHECKS = [
     ("统一 CLI", c_cli),
     ("技能安装", c_skills),
     ("无 Claude Code 专属写法", c_no_legacy),
+    ("面向用户的命令为中文名", c_no_legacy_commands),
     ("子代理寻址与角色文件", c_agent_calls),
     ("hooks 注册与 matcher 语义", c_hooks_installed),
     ("钩子阻断协议（模拟 payload）", c_hook_guard_protocol),

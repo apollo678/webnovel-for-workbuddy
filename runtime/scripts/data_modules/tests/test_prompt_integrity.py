@@ -350,7 +350,7 @@ def test_main_skills_define_author_friendly_final_report_contract(skill_name: st
         assert issue_type in text, f"{skill_name}: 缺少异常分类 {issue_type}"
     assert "任务化语言" in text
     assert "可复制命令" in text
-    assert "/webnovel-doctor" in text
+    assert "/体检当前项目" in text
     assert "不写 token 统计" in text
 
 

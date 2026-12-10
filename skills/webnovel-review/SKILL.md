@@ -202,7 +202,8 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 
 ```text
 - 审查无阻断，可以继续写下一章：
-  /webnovel-write {next_chapter}
+  /写正文
+  也可以直接说「写第 {next_chapter} 章」
 ```
 
-不写 token 统计；如需排查故障，只给日志路径或建议运行 `/webnovel-doctor`。
+不写 token 统计；如需排查故障，只给日志路径或建议运行 `/体检当前项目`。

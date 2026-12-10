@@ -305,7 +305,8 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 
 ```text
 - 接下来可以写第一章：
-  /webnovel-write 1
+  /写正文
+  也可以直接说「写第 1 章」
 ```
 
-不写 token 统计；如需排查故障，只给日志路径或建议运行 `/webnovel-doctor`。
+不写 token 统计；如需排查故障，只给日志路径或建议运行 `/体检当前项目`。

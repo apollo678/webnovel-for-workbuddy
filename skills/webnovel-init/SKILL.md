@@ -14,7 +14,7 @@ argument-hint: "[书名或灵感（可选）]"
 
 - 结构化交互收集足够信息，避免"先生成再返工"。
 - 产出可落地骨架：`.webnovel/state.json`、`设定集/*`、`大纲/总纲.md`、`.webnovel/idea_bank.json`、`.story-system/MASTER_SETTING.json`。
-- 保证后续 `/webnovel-plan` 与 `/webnovel-write` 可直接运行。
+- 保证后续 `/规划下一卷纲` 与 `/写正文` 可直接运行。
 
 ## 执行原则
 
@@ -301,7 +301,7 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 - `设定集/世界观.md`、`设定集/力量体系.md`、`设定集/主角卡.md`、`设定集/反派设计.md`。
 - `大纲/总纲.md`、`.story-system/MASTER_SETTING.json`。
 - 是否使用参考作品拆解；用户确认前未写入 canon 的情况。
-- 缺失信息是否影响后续 `/webnovel-plan`。
+- 缺失信息是否影响后续 `/规划下一卷纲`。
 
 异常分类：
 - 已自动处理：脚本补齐目录、重跑最小初始化步骤、重新生成缺失的非内容文件等。
@@ -312,7 +312,8 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" use
 
 ```text
 - 接下来可以规划第一卷：
-  /webnovel-plan 1
+  /规划下一卷纲
+  也可以直接说「规划第 1 卷」
 ```
 
-不写 token 统计；如需排查故障，只给日志路径或建议运行 `/webnovel-doctor`。
+不写 token 统计；如需排查故障，只给日志路径或建议运行 `/体检当前项目`。
